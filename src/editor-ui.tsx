@@ -62,23 +62,22 @@ function EditorUiOwner(props: EditorUiProps) {
   return <EditorUiSession {...props} controller={controller}/>;
 }
 
-/** Native reports release timing and completion. The optional overlay owns the display delay. */
+/** Native reports the drop transaction's lifetime. The optional overlay owns the display delay. */
 function ObjectDropLayoutStatus({ editor, container }: Pick<EditorUiProps, 'editor' | 'container'>) {
-  const [visible, setVisible] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
   useLayoutEffect(() => {
-    setVisible(false);
+    setStatus(null);
     if (editor.lifecycle !== 'ready') return;
     const eventName = 'drawmotive:object-drop-layout';
     const win = container.ownerDocument.defaultView!;
     let timer: number | undefined;
 
     function update(event: Event) {
-      const elapsed: unknown = (event as CustomEvent).detail;
-      if (elapsed !== null && (typeof elapsed !== 'number' || !Number.isFinite(elapsed))) return;
+      const tip: unknown = (event as CustomEvent).detail;
+      if (tip !== null && typeof tip !== 'string') return;
       win.clearTimeout(timer);
-      const delay = elapsed === null ? null : Math.max(0, 500 - elapsed);
-      setVisible(delay === 0);
-      if (delay !== null && delay > 0) timer = win.setTimeout(() => setVisible(true), delay);
+      setStatus(null);
+      if (tip !== null) timer = win.setTimeout(() => setStatus(tip), 500);
     }
 
     function detach() {
@@ -86,12 +85,13 @@ function ObjectDropLayoutStatus({ editor, container }: Pick<EditorUiProps, 'edit
       container.removeEventListener(eventName, update);
     }
     container.addEventListener(eventName, update);
-    const stop = editor.onEvent('disposing', () => { detach(); setVisible(false); });
+    const stop = editor.onEvent('disposing', () => { detach(); setStatus(null); });
     return () => { stop(); detach(); };
   }, [container, editor]);
 
-  return visible && <div className="dm-object-drop-layout" role="status" aria-label="Updating layout" data-testid="object-drop-layout">
-    <Loader size={18} color="var(--dm-text)"/>
+  return status && <div className="dm-object-drop-layout" role="status" aria-label={status} data-testid="object-drop-layout">
+    <Loader size={18} color="var(--dm-text)" aria-hidden/>
+    {status}
   </div>;
 }
 

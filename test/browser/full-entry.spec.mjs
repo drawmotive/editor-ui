@@ -41,21 +41,25 @@ test('object-drop layout shows progress only after 500 ms and clears when finish
   await page.clock.install({ time: start });
   await page.clock.pauseAt(new Date(start.getTime() + 1000));
 
-  await updateLayout(300);
-  await page.clock.runFor(199);
+  await updateLayout('Moving objects…');
+  await page.clock.runFor(499);
   await expect(status).toHaveCount(0);
   await updateLayout(null);
   await page.clock.runFor(500);
   await expect(status).toHaveCount(0);
 
-  await updateLayout(350);
-  await page.clock.runFor(150);
-  await expect(page.getByRole('status', { name: 'Updating layout' })).toBeVisible({ timeout: 2000 });
+  await updateLayout('Moving objects…');
+  await page.clock.runFor(499);
+  await expect(status).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(page.getByRole('status', { name: 'Moving objects…' })).toBeVisible({ timeout: 2000 });
+  await expect(status).toHaveText('Moving objects…');
   await expect(status).toHaveCSS('pointer-events', 'none');
   await updateLayout(null);
   await expect(status).toHaveCount(0);
 
-  await updateLayout(600);
+  await updateLayout('Moving objects…');
+  await page.clock.runFor(500);
   await expect(status).toBeVisible();
   await page.evaluate(() => {
     globalThis.nativeCleanup = () => new Promise(resolve => { globalThis.finishDisposal = resolve; });
