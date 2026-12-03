@@ -15,6 +15,7 @@ import { AlignPanel, Colors, EndpointPanel, GroupPanel, MorePanel, RoutingPanel,
 import { useEditorHotkeys } from './use-editor-hotkeys.js';
 import { SettingsPanel } from './settings.js';
 import { NumberingPanel } from './numbering.js';
+import { useGroupControls } from './groups.js';
 import { QuickInsert } from './quick-insert.js';
 import { createQuickInsertHistory, QUICK_INSERT_OBJECTS } from './quick-insert-model.js';
 
@@ -143,12 +144,15 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
     await setDrawingTool(editor,tool);
     if(alive.current)insertHistory.record(tool);
   },[editor,insertHistory]);
+  const editingBlocked=!state.editingEnabled||state.health!=='healthy'||state.busy||pending.has('document');
+  const groups=useGroupControls({editor,container,overlay,selection,revision:state.revision,
+    enabled:!closed&&ui.enabled&&state.editingEnabled&&state.health==='healthy',busy:editingBlocked,setPanel,run});
   useEditorHotkeys({editor,container,ui,state:()=>stateRef.current,selection:()=>selectionRef.current,run,report,activateTool,
+    groups:groups.available?groups:undefined,
     openQuickInsert:()=>{setPanel(null);setQuickInsert(true);}});
   const changePreferences=async(value:EditorPreferences)=>{await run(()=>editor.setPreferences(value),'preferences');};
   const subjects=selection?selectionSubjects(selection.items):[], item=subjects[0];
-  const contextIds=contextTools(subjects,ui.contextToolbar).filter(id=>id!=='editText'||editor.textEditing!=='disabled');
-  const editingBlocked=!state.editingEnabled||state.health!=='healthy'||state.busy||pending.has('document');
+  const contextIds=contextTools(subjects,ui.contextToolbar,groups.primary).filter(id=>id!=='editText'||editor.textEditing!=='disabled');
   useEffect(()=>{
     if(closed||!ui.enabled||!state.editingEnabled||state.health!=='healthy'||state.busy)setQuickInsert(false);
   },[closed,ui.enabled,state.editingEnabled,state.health,state.busy]);
@@ -182,11 +186,12 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
   const context={editor,ui,state:{...state,busy:state.busy||pending.has('document')},selection,panel,setPanel,run,edit};
   function builtin(id:string) {
     if(!ui.buttons[id as keyof typeof ui.buttons])return null;
+    if(id==='selectObjects')return groups.available?<ToolButton key={id} icon={id} disabled={editingBlocked} onClick={()=>void groups.selectObjects()}/>:null;
     const disabled=(id==='undo'?!state.canUndo||editingBlocked:id==='redo'?!state.canRedo||editingBlocked:
       DRAWING_TOOL_IDS.some(tool=>tool===id)?editingBlocked:false);
     // Keep older host configurations working through the same Settings surface.
     if(id==='settings'||id==='drawingProperties')return <PanelButton key={id} id={id} label="Settings" button={<ToolButton icon="settings"/>}> <SettingsPanel preferences={preferences} onChange={changePreferences}/></PanelButton>;
-    if(id==='help')return <PanelButton key={id} id="help" button={<ToolButton icon={id}/>}> <div className="dm-help"><strong>Keyboard shortcuts</strong>{Object.entries(SHORTCUTS).map(([name,key])=><div key={name}>{LABELS[name]}<kbd>{key}</kbd></div>)}</div></PanelButton>;
+    if(id==='help')return <PanelButton key={id} id="help" button={<ToolButton icon={id}/>}> <div className="dm-help"><strong>Keyboard shortcuts</strong>{Object.entries(SHORTCUTS).filter(([name])=>groups.supported||!['group','ungroup','renameGroup','deleteGroup'].includes(name)).map(([name,key])=><div key={name}>{LABELS[name]}<kbd>{key}</kbd></div>)}</div></PanelButton>;
     const invoke=()=>{
       if(id==='undo'||id==='redo')return editor[id]();
       if(id==='sketchyMode')return editor.setSketchyMode(!state.sketchyMode);
@@ -209,11 +214,15 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
   }
   async function copy(){if(selection)await editor.copyToClipboard(selection.token);}
   function contextButton(id:string){
+    if(id==='group')return <ToolButton icon={id} shortcut={SHORTCUTS[id]} data-testid="context-toolbar-group" aria-description={groups.primary+' eligible objects'}
+      onClick={()=>void groups.create()}><Icon name={id}/><span>Group ({groups.primary})</span></ToolButton>;
     if(id==='groupTheme')return <GroupPanel key={id} inline/>;
     const p=selection!.properties;
     const testId='context-toolbar-'+({strokeFillColor:'fill-color',strokeColor:'stroke-color',strokeStyle:'stroke-style',lineStartStyle:'line-start-style',lineEndStyle:'line-end-style',lineRouting:'line-connector-type',moreOptions:'more-options',groupTitleStyle:'group-title-style'}[id]??id.replace(/([a-z])([A-Z])/g,'$1-$2').toLowerCase());
     const selected=id==='bold'?uniform(p.bold):id==='italic'?uniform(p.italic):id==='cornerRadius'?(uniform(p.cornerRadius)??0)>0:id.startsWith('textSize')?uniform(p.textSize)===id.slice(8):undefined;
+    const renameGroup=id==='editText'&&groups.available&&item?.kind==='Group';
     const direct=()=>{
+      if(renameGroup)return groups.rename(item.id);
       if(id==='editText')return run(()=>editor.beginTextEditing(item?.id));
       if(id.startsWith('textSize'))return edit('Set text size',item=>[setModel(item,['fontStyle','size'],themeValue(item,'fontSizes',id.slice(8)))]);
       if(id==='bold')return edit('Toggle bold',item=>[setModel(item,['fontStyle','weight'],uniform(p.bold)===true?400:700)]);
@@ -226,11 +235,13 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
       <PaletteIcon style={{color:colorCss(uniform(p.strokeColor)?.role,uniform(p.strokeColor)?.argb)}}/>
     </span>:id==='lineStartStyle'||id==='lineEndStyle'?<EndpointIcon value={uniform(id==='lineStartStyle'?p.lineStartStyle:p.lineEndStyle)??0} start={id==='lineStartStyle'}/>:undefined;
     const isPanel=CONTEXT_PANEL_IDS.includes(id);
-    const button=<ToolButton icon={id} data-testid={testId} selected={selected} shortcut={SHORTCUTS[id]} disabled={id==='swapLineEndpoints'&&p.lineStartStyle.state==='Uniform'&&p.lineEndStyle.state==='Uniform'&&uniform(p.lineStartStyle)===uniform(p.lineEndStyle)}
+    const button=<ToolButton icon={id} aria-label={renameGroup?LABELS.renameGroup:undefined} data-testid={testId} selected={selected} shortcut={SHORTCUTS[id]} disabled={id==='swapLineEndpoints'&&p.lineStartStyle.state==='Uniform'&&p.lineEndStyle.state==='Uniform'&&uniform(p.lineStartStyle)===uniform(p.lineEndStyle)}
       onClick={isPanel?undefined:()=>void direct()}>{content}</ToolButton>;
     if(!isPanel)return <span key={id}>{button}</span>;
-    const panels:Record<string,ReactNode>={strokeFillColor:<Colors fill/>,strokeColor:<Colors/>,strokeStyle:<StrokePanel/>,textAlign:<AlignPanel/>,lineStartStyle:<EndpointPanel start/>,lineEndStyle:<EndpointPanel start={false}/>,lineRouting:<RoutingPanel/>,groupTheme:<GroupPanel/>,groupTitleStyle:<TitlePanel/>,numbering:<NumberingPanel item={item}/>,moreOptions:<MorePanel copy={copy}/>};
-    return <PanelButton key={id} id={id} button={button}>{panels[id]}</PanelButton>;
+    const panels:Record<string,ReactNode>={strokeFillColor:<Colors fill/>,strokeColor:<Colors/>,strokeStyle:<StrokePanel/>,textAlign:<AlignPanel/>,lineStartStyle:<EndpointPanel start/>,lineEndStyle:<EndpointPanel start={false}/>,lineRouting:<RoutingPanel/>,groupTheme:<GroupPanel/>,groupTitleStyle:<TitlePanel/>,numbering:<NumberingPanel item={item}/>,moreOptions:<MorePanel copy={copy} groupActions={groups.menu}
+      ungroup={groups.available&&selection?.items.length===1&&item?.kind==='Group'?groups.ungroup:undefined}/>};
+    const panelPosition=id==='moreOptions'&&position.top<(overlay.current?.clientHeight??0)/2?'bottom-start':'top-start';
+    return <PanelButton key={id} id={id} button={button} position={panelPosition}>{panels[id]}</PanelButton>;
   }
   // Reset inherited host overrides before this provider creates scoped CSS variables.
   return <div ref={overlay} className={'dm-editor-ui '+className} style={{fontFamily,...paletteStyle,...style}} data-mantine-color-scheme={scheme}>
@@ -251,10 +262,11 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
           {contextIds.map((id,index)=>{
             if(id.startsWith('textSize')&&contextIds[index-1]?.startsWith('textSize'))return null;
             const sizes=id.startsWith('textSize')?contextIds.slice(index).filter((value,i,array)=>array.slice(0,i+1).every(entry=>entry.startsWith('textSize'))):null;
-            return <span className="dm-context-entry" key={id}>{index>0&&(sizes||['bold','textAlign','strokeColor','strokeFillColor','moreOptions'].includes(id))&&<Separator/>}
+            return <span className="dm-context-entry" key={id}>{index>0&&(sizes||['bold','textAlign','strokeColor','strokeFillColor','group','moreOptions'].includes(id))&&<Separator/>}
               {sizes?<span className="dm-button-group">{sizes.map(contextButton)}</span>:contextButton(id)}</span>;
           })}
         </fieldset>}
+        {groups.chrome}
         {error!=null&&<div className="dm-error" role="alert"><span>{(error as {message?:string})?.message??String(error)}</span><ToolButton aria-label="Dismiss error" icon="close" onClick={()=>setError(null)}/></div>}
       </UiContext.Provider>
     </MantineProvider>

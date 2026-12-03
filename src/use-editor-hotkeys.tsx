@@ -13,6 +13,7 @@ interface HotkeyContext {
   report(reason: unknown): void;
   activateTool(tool: QuickInsertTool): Promise<void>;
   openQuickInsert(): void;
+  groups?: { create(): Promise<void>; ungroup(): Promise<void>; rename(id: string): Promise<void> };
 }
 
 // Cancellation remains available while gesture modifiers are held. Disjoint
@@ -53,6 +54,7 @@ export function useEditorHotkeys(context: HotkeyContext) {
       ]));
     }, { available: !!subjects?.length && subjects.every(item => item.capabilities.text) });
   }
+  const singleGroup = () => { const items = context.selection()?.items; return items?.length === 1 && items[0].kind === 'Group'; };
   const hotkeys: Parameters<typeof useHotkeys>[0] = [
     ...Object.entries({ a: 'arrow', r: 'rectangle', o: 'ellipse', d: 'diamond', t: 'text' } as const).map(([key, tool]) =>
       [key, (event: KeyboardEvent) => invoke(event, () => context.activateTool(tool), { available: context.ui.buttons[tool] })] as Parameters<typeof useHotkeys>[0][number]),
@@ -65,14 +67,21 @@ export function useEditorHotkeys(context: HotkeyContext) {
     ['mod+z', event => invoke(event, () => context.editor.undo(), { available: context.state().canUndo })],
     ['mod+shift+z', event => invoke(event, () => context.editor.redo(), { available: context.state().canRedo })],
     ['mod+y', event => invoke(event, () => context.editor.redo(), { available: context.state().canRedo })],
-    ['delete', event => invoke(event, () => context.editor.deleteSelection(context.selection()!.token), { available: !!context.selection()?.items.length })],
+    ['mod+g', event => invoke(event, () => context.groups!.create(), { available: !!context.groups && !!context.selection()?.items.length, key: 'group-shortcut' })],
+    ['mod+shift+g', event => invoke(event, () => context.groups!.ungroup(), { available: !!context.groups && singleGroup(), key: 'group-shortcut' })],
+    ['delete', event => {
+      if (context.groups && singleGroup()) invoke(event, () => context.groups!.ungroup(), { key: 'group-shortcut' });
+      else invoke(event, () => context.editor.deleteSelection(context.selection()!.token), { available: !!context.selection()?.items.length });
+    }],
     ['mod+c', event => invoke(event, () => context.editor.copyToClipboard(context.selection()!.token), { available: !!context.selection()?.items.length })],
     ['mod+v', event => invoke(event, () => context.editor.pasteFromClipboard())],
     ['mod+b', event => format(event, 'bold')],
     ['mod+i', event => format(event, 'italic')],
     ['enter', event => {
       const snapshot = context.selection(), subject = snapshot && selectionSubjects(snapshot.items)[0];
-      invoke(event, () => context.editor.beginTextEditing(subject!.id), { available: context.editor.textEditing !== 'disabled' && !!subject?.capabilities.editText });
+      const available = context.editor.textEditing !== 'disabled' && !!subject?.capabilities.editText;
+      if (context.groups && singleGroup()) invoke(event, () => context.groups!.rename(subject!.id), { available, key: 'group-shortcut' });
+      else invoke(event, () => context.editor.beginTextEditing(subject!.id), { available });
     }],
     ...escapeHotkeys.map(key => [key, (event: KeyboardEvent) => {
       const inline = event.target instanceof context.container.ownerDocument.defaultView!.HTMLElement

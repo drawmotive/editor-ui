@@ -25,9 +25,10 @@ export const LABELS: Record<string, string> = {
   strokeColor:'Color',strokeStyle:'Line style',cornerRadius:'Round corners',editText:'Edit text',textSizeSmall:'Small text',textSizeMedium:'Medium text',textSizeLarge:'Large text',
   bold:'Bold',italic:'Italic',textAlign:'Text alignment',lineStartStyle:'Start style',lineEndStyle:'End style',swapLineEndpoints:'Swap endpoints',lineRouting:'Connector type',
   groupTheme:'Group theme',groupTitleStyle:'Title style',numbering:'Numbering',moreOptions:'More options',
+  group:'Group',ungroup:'Ungroup',deleteGroup:'Ungroup selected frame',renameGroup:'Rename group',selectObjects:'Select objects…',
   copy:'Copy selection',paste:'Paste selection',delete:'Delete selection',cancel:'Cancel interaction',pan:'Pan canvas',quickInsert:'Quick insert',
 };
-export const SHORTCUTS: Record<string,string> = {undo:'Ctrl/⌘ Z',redo:'Ctrl/⌘ Shift Z',arrow:'A',rectangle:'R',ellipse:'O',diamond:'D',text:'T',sketchyMode:'S',bold:'Ctrl/⌘ B',italic:'Ctrl/⌘ I',editText:'Enter',copy:'Ctrl/⌘ C',paste:'Ctrl/⌘ V',delete:'Delete',cancel:'Escape',pan:'Space (hold)',quickInsert:'/'};
+export const SHORTCUTS: Record<string,string> = {undo:'Ctrl/⌘ Z',redo:'Ctrl/⌘ Shift Z',arrow:'A',rectangle:'R',ellipse:'O',diamond:'D',text:'T',sketchyMode:'S',bold:'Ctrl/⌘ B',italic:'Ctrl/⌘ I',editText:'Enter',group:'Ctrl/⌘ G',ungroup:'Ctrl/⌘ Shift G',renameGroup:'Enter',copy:'Ctrl/⌘ C',paste:'Ctrl/⌘ V',delete:'Delete',deleteGroup:'Delete',cancel:'Escape',pan:'Space (hold)',quickInsert:'/'};
 
 interface ToolButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> { icon?: string; selected?: boolean | 'mixed'; shortcut?: string; }
 export const ToolButton = forwardRef<HTMLButtonElement, ToolButtonProps>(function ToolButton({icon,children,selected,shortcut,className = '',...props},ref) {
@@ -43,7 +44,7 @@ export const ToolButton = forwardRef<HTMLButtonElement, ToolButtonProps>(functio
   </Tooltip>;
 });
 
-export function PanelButton({id,button,children,label,nested=false}: {id:string;button:ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>;children:ReactNode;label?:string;nested?:boolean}) {
+export function PanelButton({id,button,children,label,nested=false,position="top-start"}: {id:string;button:ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>;children:ReactNode;label?:string;nested?:boolean;position?:"top-start"|"bottom-start"}) {
   const {panel,setPanel,state} = useUi();
   const [local,setLocal]=useState(false),opened=nested?local:panel===id,change=(open:boolean)=>nested?setLocal(open):setPanel(open?id:null);
   // Focus ownership changes at panel transitions. Resampling unrelated renders
@@ -58,8 +59,8 @@ export function PanelButton({id,button,children,label,nested=false}: {id:string;
     if(opened&&(wasBusy.current||state.busy)&&document&&document.activeElement===document.body)node?.focus({preventScroll:true});
     wasBusy.current=state.busy;
   },[opened,state.busy]);
-  return <Popover opened={opened} onChange={change} position="top-start" offset={5} withinPortal={false} trapFocus returnFocus={returnFocus} transitionProps={{duration:0}}
-    classNames={{dropdown:'dm-panel'}}>
+  return <Popover opened={opened} onChange={change} position={position} offset={5} withinPortal={false} trapFocus returnFocus={returnFocus} transitionProps={{duration:0}}
+    classNames={{dropdown:id==='moreOptions'?'dm-panel dm-more-options':'dm-panel'}}>
     <Popover.Target>{cloneElement(button,{onClick:event=>{button.props.onClick?.(event);change(!opened);}})}</Popover.Target>
     <Popover.Dropdown ref={dropdown} tabIndex={-1} role="dialog" aria-label={label??LABELS[id]??id}>{children}</Popover.Dropdown>
   </Popover>;

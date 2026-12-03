@@ -1,6 +1,6 @@
 export const CONTEXT_TOOL_IDS = Object.freeze(['strokeFillColor','strokeColor','strokeStyle','cornerRadius','editText',
   'textSizeSmall','textSizeMedium','textSizeLarge','bold','italic','textAlign','lineStartStyle','lineEndStyle',
-  'swapLineEndpoints','lineRouting','groupTheme','groupTitleStyle','numbering','moreOptions']);
+  'swapLineEndpoints','lineRouting','groupTheme','groupTitleStyle','numbering','group','moreOptions']);
 export const CONTEXT_PANEL_IDS = Object.freeze(['strokeFillColor','strokeColor','strokeStyle','textAlign',
   'lineStartStyle','lineEndStyle','lineRouting','groupTitleStyle','numbering','moreOptions']);
 export function selectionSubjects(items) {
@@ -18,7 +18,7 @@ export function itemNumbering(item) {
 }
 
 /** Use only immutable capability summaries. Mixed selections must support every action. */
-export function contextTools(items, options) {
+export function contextTools(items, options, groupCount = 0) {
   items = selectionSubjects(items);
   if (!options.visible || !items.length || items.some(item => options.objectTypes && !options.objectTypes.includes(item.kind))) return [];
   const all = capability => items.every(item => item.capabilities[capability]);
@@ -38,6 +38,7 @@ export function contextTools(items, options) {
   // Text and number editing both need one effective target.
   if (all('editText') && items.length === 1) tools.push('editText');
   if (items.length === 1 && itemNumbering(items[0])) tools.push('numbering');
+  if (groupCount > 1) tools.push('group');
   tools.push('moreOptions');
   return tools.filter(id => (!options.tools || options.tools.includes(id)) &&
     (!CONTEXT_PANEL_IDS.includes(id) || !options.panels || options.panels.includes(id)));

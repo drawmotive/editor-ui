@@ -1,4 +1,5 @@
 import { NativeSelect } from '@mantine/core';
+import type { ReactNode } from 'react';
 import type { UiSelectedObject } from './selection-model.js';
 import { callModel, setModel, themeValue } from './selection-model.js';
 import { Icon, EndpointIcon, PaletteIcon, StrokeIcon } from './icons.js';
@@ -92,8 +93,8 @@ export function TextButtons({target}: {target:UiSelectedObject}) {
   </div>;
 }
 
-export function MorePanel({copy}: {copy:()=>Promise<unknown>}) {
+export function MorePanel({copy,groupActions,ungroup}: {copy:()=>Promise<unknown>;groupActions?:ReactNode;ungroup?:()=>Promise<void>}) {
   const {editor,selection,run,setPanel}=useUi();
-  return <div className="dm-panel-stack">{['Copy','Delete'].map(label=><ToolButton key={label} aria-label={label} data-testid={'panel-more-options-'+label.toLowerCase()} className="dm-menu-item"
-    onClick={()=>void run(async()=>{if(label==='Copy')await copy();else await editor.deleteSelection(selection!.token);setPanel(null);})}><Icon name={label.toLowerCase()}/><span>{label}</span></ToolButton>)}</div>;
+  return <div className="dm-panel-stack">{groupActions}{['Copy','Delete'].map(label=><ToolButton key={label} aria-label={label} data-testid={'panel-more-options-'+label.toLowerCase()} className="dm-menu-item"
+    onClick={()=>void (label==='Delete'&&ungroup?ungroup():run(async()=>{if(label==='Copy')await copy();else await editor.deleteSelection(selection!.token);setPanel(null);}))}><Icon name={label.toLowerCase()}/><span>{label}</span></ToolButton>)}</div>;
 }

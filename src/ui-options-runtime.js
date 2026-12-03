@@ -1,4 +1,4 @@
-export const EDITOR_BUTTON_IDS = Object.freeze(['undo', 'redo', 'arrow', 'rectangle', 'ellipse', 'diamond', 'capsule', 'star', 'cloud', 'text', 'sketchyMode', 'drawingProperties', 'zoomIn', 'zoomOut', 'resetZoom', 'settings', 'help']);
+export const EDITOR_BUTTON_IDS = Object.freeze(['undo', 'redo', 'selectObjects', 'arrow', 'rectangle', 'ellipse', 'diamond', 'capsule', 'star', 'cloud', 'text', 'sketchyMode', 'drawingProperties', 'zoomIn', 'zoomOut', 'resetZoom', 'settings', 'help']);
 export const EDITOR_REGION_IDS = Object.freeze(['topLeft', 'topRight', 'bottomLeft', 'bottomRight']);
 export const DRAWING_TOOL_IDS = Object.freeze(['arrow', 'rectangle', 'ellipse', 'diamond', 'capsule', 'star', 'cloud', 'text', 'sketchyMode']);
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -59,7 +59,7 @@ export function normalizeUiOptions(options = {}) {
   keys(regionOptions, EDITOR_REGION_IDS, 'ui.regions');
   const assignedActions = new Set(Object.values(regionOptions).flatMap(region => record(region) && Array.isArray(region.items) ? region.items.filter(hostId) : []));
   const defaults = {
-    topLeft: ['undo', 'redo'],
+    topLeft: ['undo', 'redo', 'selectObjects'],
     topRight: ['help', ...actions.filter(action => !assignedActions.has(action.id)).map(action => action.id)],
     bottomLeft: [],
     bottomRight: ['zoomOut', 'resetZoom', 'zoomIn', 'settings'],
