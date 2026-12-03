@@ -51,6 +51,8 @@ test('context panels send one versioned generated-model batch and preserve the t
  await page.getByTestId('context-toolbar-fill-color').click();
  await expect(page.locator('.dm-stroke-fill > svg')).toHaveCount(2);
  const colors=page.getByRole('dialog',{name:'Border and Fill Color',exact:true});
+ await expect(colors.getByTestId('panel-stroke-color-primarystroke')).toHaveAccessibleName('Primary border color');
+ await expect(colors.getByTestId('panel-fill-color-primaryfill')).toHaveAccessibleName('Primary fill color');
  expect(await colors.evaluate(panel=>{const bounds=panel.getBoundingClientRect();return [...panel.querySelectorAll('button')].every(button=>{const rect=button.getBoundingClientRect();return rect.left>=bounds.left&&rect.right<=bounds.right&&rect.top>=bounds.top&&rect.bottom<=bounds.bottom;});})).toBe(true);
  await page.getByTestId('panel-fill-color-secondaryfill').click();
  const call=await page.evaluate(()=>instances[0].calls.at(-1));expect(call.method).toBe('editScene');expect(call.args[0]).toMatchObject({revision:'r0',token:{version:2},changes:[{itemId:'Shape',path:['data','paintStyle','fillColor'],value:'-7'}]});
