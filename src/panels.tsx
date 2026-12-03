@@ -92,8 +92,13 @@ export function TextButtons({target}: {target:UiSelectedObject}) {
   </div>;
 }
 
-export function MorePanel({copy}: {copy:()=>Promise<unknown>}) {
+export function MorePanel({copy,nodeImage}: {copy:()=>Promise<unknown>;nodeImage?: {hasImage:boolean;choose():void;remove():void}}) {
   const {editor,selection,run,setPanel}=useUi();
-  return <div className="dm-panel-stack">{['Copy','Delete'].map(label=><ToolButton key={label} aria-label={label} data-testid={'panel-more-options-'+label.toLowerCase()} className="dm-menu-item"
-    onClick={()=>void run(async()=>{if(label==='Copy')await copy();else await editor.deleteSelection(selection!.token);setPanel(null);})}><Icon name={label.toLowerCase()}/><span>{label}</span></ToolButton>)}</div>;
+  const imageLabel=nodeImage?.hasImage?'Replace image':'Add image';
+  return <div className="dm-panel-stack">
+    {nodeImage&&<ToolButton aria-label={imageLabel} className="dm-menu-item" onClick={nodeImage.choose}><Icon name="image"/><span>{imageLabel}</span></ToolButton>}
+    {nodeImage?.hasImage&&<ToolButton aria-label="Remove image" className="dm-menu-item" onClick={nodeImage.remove}><Icon name="delete"/><span>Remove image</span></ToolButton>}
+    {['Copy','Delete'].map(label=><ToolButton key={label} aria-label={label} data-testid={'panel-more-options-'+label.toLowerCase()} className="dm-menu-item"
+      onClick={()=>void run(async()=>{if(label==='Copy')await copy();else await editor.deleteSelection(selection!.token);setPanel(null);})}><Icon name={label.toLowerCase()}/><span>{label}</span></ToolButton>)}
+  </div>;
 }
