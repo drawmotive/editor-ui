@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
+import { png } from '../fixtures/clipboard-image.mjs';
 
 test('stroke and text role actions write one primitive leaf from native role maps',async({page})=>{
  await page.evaluate(async()=>{
@@ -51,6 +52,8 @@ test('context panels send one versioned generated-model batch and preserve the t
  await page.getByTestId('context-toolbar-fill-color').click();
  await expect(page.locator('.dm-stroke-fill > svg')).toHaveCount(2);
  const colors=page.getByRole('dialog',{name:'Border and Fill Color',exact:true});
+ await expect(colors.getByTestId('panel-stroke-color-primarystroke')).toHaveAccessibleName('Primary border color');
+ await expect(colors.getByTestId('panel-fill-color-primaryfill')).toHaveAccessibleName('Primary fill color');
  expect(await colors.evaluate(panel=>{const bounds=panel.getBoundingClientRect();return [...panel.querySelectorAll('button')].every(button=>{const rect=button.getBoundingClientRect();return rect.left>=bounds.left&&rect.right<=bounds.right&&rect.top>=bounds.top&&rect.bottom<=bounds.bottom;});})).toBe(true);
  await page.getByTestId('panel-fill-color-secondaryfill').click();
  const call=await page.evaluate(()=>instances[0].calls.at(-1));expect(call.method).toBe('editScene');expect(call.args[0]).toMatchObject({revision:'r0',token:{version:2},changes:[{itemId:'Shape',path:['data','paintStyle','fillColor'],value:'-7'}]});
@@ -243,6 +246,67 @@ test('property and viewport refreshes retain an open panel, while a new selectio
  await page.evaluate(()=>instances[0].refreshSelection());await expect(toolbar).not.toHaveCSS('left',before);await expect(page.getByTestId('context-toolbar-fill-color')).toHaveAttribute('aria-expanded','true');await expect(page.getByRole('dialog',{name:'Border and Fill Color'})).toBeVisible();
  await page.evaluate(()=>instances[0].select('Line'));await expect(page.getByRole('dialog',{name:'Border and Fill Color'})).toHaveCount(0);
 });
+test('More options offers image actions only for eligible nodes and supported editors',async({page})=>{
+ await page.evaluate(async()=>{
+  const instance=mount();instances.push(instance);instance.select();
+  const {resolved}=(await instance.editor.getSelection()).items[0];
+  instance.select('Shape',{resolved:{...resolved,nodeImage:false}});
+ });
+ const more=page.getByRole('button',{name:'More options',exact:true});
+ const menu=page.getByRole('dialog',{name:'More options',exact:true});
+ await more.click();
+ await expect(menu.getByRole('button',{name:'Copy',exact:true})).toBeVisible();
+ await expect(menu.getByRole('button',{name:'Add image'})).toHaveCount(0);
+ await page.evaluate(async()=>{
+  const instance=instances[0];
+  instance.editor.setNodeImage=async(token,revision,id,data)=>{
+   const {items:[item]}=await instance.editor.getSelection();
+   instance.calls.push({token,revision,id,data:data===null?null:[...data]});
+   instance.select('Shape',{resolved:{...item.resolved,nodeImage:data!==null}});
+  };
+  instance.select('Line');
+ });
+ await more.click();
+ await expect(menu.getByRole('button',{name:'Delete',exact:true})).toBeVisible();
+ await expect(menu.getByRole('button',{name:'Add image'})).toHaveCount(0);
+ await page.evaluate(()=>instances[0].select('Shape',{resolved:{nodeImage:false}}));
+ const {token,revision}=await page.evaluate(()=>instances[0].editor.getSelection());
+ await more.click();
+ const add=menu.getByRole('button',{name:'Add image',exact:true});
+ await expect(add).toBeVisible();
+ await expect(menu.getByRole('button',{name:'Remove image',exact:true})).toHaveCount(0);
+ const [chooser]=await Promise.all([page.waitForEvent('filechooser'),add.press('Enter')]);
+ await chooser.setFiles({name:'node.png',mimeType:'image/png',buffer:Buffer.from(png)});
+ await expect.poll(()=>page.evaluate(()=>instances[0].calls.at(-1))).toEqual({token,revision,id:'Shape',data:[...png]});
+ await more.click();
+ await expect(menu.getByRole('button',{name:'Replace image',exact:true})).toBeVisible();
+ await menu.getByRole('button',{name:'Remove image',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>instances[0].calls.at(-1)?.data)).toBeNull();
+});
+
+test('an open image chooser keeps the revision of the node that opened it',async({page})=>{
+ await page.evaluate(()=>{
+  const instance=mount();instances.push(instance);
+  instance.editor.setNodeImage=async(token,revision,id)=>{
+   instance.calls.push({token,revision,id});
+   if(revision!==(await instance.editor.getSelection()).revision)throw new Error('Drawing revision changed.');
+  };
+  instance.select('Shape',{id:'original',resolved:{nodeImage:true}});
+ });
+ const {token,revision}=await page.evaluate(()=>instances[0].editor.getSelection());
+ await page.getByRole('button',{name:'More options',exact:true}).click();
+ const replace=page.getByRole('button',{name:'Replace image',exact:true});
+ await expect(replace).toBeVisible();
+ const [chooser]=await Promise.all([page.waitForEvent('filechooser'),replace.click()]);
+ await page.evaluate(()=>{
+  instances[0].updateDrawing('default');
+  instances[0].select('Shape',{id:'next',resolved:{nodeImage:true}});
+ });
+ await chooser.setFiles({name:'node.png',mimeType:'image/png',buffer:Buffer.from(png)});
+ await expect(page.getByRole('alert')).toContainText('Drawing revision changed.');
+ expect(await page.evaluate(()=>instances[0].calls.at(-1))).toEqual({token,revision,id:'original'});
+});
+
 test('a closing palette cannot apply to the next selection during a transition',async({page})=>{
  await page.evaluate(()=>{instances.push(mount());instances[0].select('Shape',{id:'first'});});
  await page.getByTestId('context-toolbar-fill-color').click();

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Loader, MantineProvider, MantineThemeProvider, mergeThemeOverrides } from '@mantine/core';
-import type { EditorInstance, EditorPreferences, EditorSelectionSnapshot, EditorState } from '@drawmotive/editor';
+import type { EditorInstance, EditorPreferences, EditorSelectedObject, EditorSelectionSnapshot, EditorState } from '@drawmotive/editor';
 import { callModel, projectSelection, selectionEdit, setModel, themeValue } from './selection-model.js';
 import type { SelectionEdit, UiSelection } from './selection-model.js';
 import { createEditorUiController, type EditorUiController } from './ui-controller.js';
@@ -31,6 +31,9 @@ export interface EditorUiProps {
   style?: CSSProperties;
   onError?: (error: unknown) => void;
 }
+type SetNodeImage = (token: EditorSelectionSnapshot['token'], revision: EditorSelectionSnapshot['revision'],
+  itemId: EditorSelectedObject['id'], data: Uint8Array | null) => Promise<EditorSelectionSnapshot>;
+
 const idle:EditorState={revision:null,health:'healthy',editingEnabled:false,busy:true,canUndo:false,canRedo:false};
 
 /** The SDK runtime accepts nonempty tool names, but its older declarations omit
@@ -107,6 +110,8 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
   const fontFamily=style?.fontFamily;
   const alive=useRef(false),pendingRef=useRef(new Set<string>()),overlay=useRef<HTMLDivElement>(null),toolbar=useRef<HTMLFieldSetElement>(null);
   const selectionRef=useRef<EditorSelectionSnapshot|null>(null);
+  const imagePicker=useRef<HTMLInputElement>(null);
+  const uploadImage=useRef<((file: File)=>void)|null>(null);
   const stateRef=useRef<EditorState>(idle);
   const [position,setPosition]=useState({left:0,top:0});
   const errorCallback=useRef(onError);errorCallback.current=onError;
@@ -212,6 +217,33 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
       {action.icon&&<Icon name={action.icon}/>}<span>{pending.has(id)?action.label+'…':action.label}</span>
     </ToolButton>;
   }
+  // The UI can also be hosted with SDK versions that do not expose this command.
+  const setNodeImage=(editor as EditorInstance & {setNodeImage?: SetNodeImage}).setNodeImage;
+  const hasNodeImage=selection?.items.length===1 ? item?.resolved.nodeImage : undefined;
+  const nodeImageActions=selection&&typeof hasNodeImage==='boolean'&&typeof setNodeImage==='function' ? {
+    hasImage:hasNodeImage,
+    choose(){
+      const input=imagePicker.current;
+      if(!input)return;
+      // A file can arrive after selection or document changes. Native revalidates the original target.
+      const {token,revision}=selection, {id}=item;
+      uploadImage.current=file=>void run(async()=>{
+        // Bound browser allocation before handing bytes to the SDK's image input limit.
+        if(file.size>16*1024*1024)throw new RangeError('The image input exceeds the supported size.');
+        const bytes=new Uint8Array(await file.arrayBuffer());
+        if(alive.current&&editor.lifecycle==='ready')await setNodeImage.call(editor,token,revision,id,bytes);
+      });
+      input.value='';
+      input.click();
+      setPanel(null);
+    },
+    remove(){
+      void run(async()=>{
+        await setNodeImage.call(editor,selection.token,selection.revision,item.id,null);
+        if(alive.current)setPanel(null);
+      });
+    },
+  } : undefined;
   async function copy(){if(selection)await editor.copyToClipboard(selection.token);}
   function contextButton(id:string){
     if(id==='group')return <ToolButton icon={id} shortcut={SHORTCUTS[id]} data-testid="context-toolbar-group" aria-description={groups.primary+' eligible objects'}
@@ -238,7 +270,7 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
     const button=<ToolButton icon={id} aria-label={renameGroup?LABELS.renameGroup:undefined} data-testid={testId} selected={selected} shortcut={SHORTCUTS[id]} disabled={id==='swapLineEndpoints'&&p.lineStartStyle.state==='Uniform'&&p.lineEndStyle.state==='Uniform'&&uniform(p.lineStartStyle)===uniform(p.lineEndStyle)}
       onClick={isPanel?undefined:()=>void direct()}>{content}</ToolButton>;
     if(!isPanel)return <span key={id}>{button}</span>;
-    const panels:Record<string,ReactNode>={strokeFillColor:<Colors fill/>,strokeColor:<Colors/>,strokeStyle:<StrokePanel/>,textAlign:<AlignPanel/>,lineStartStyle:<EndpointPanel start/>,lineEndStyle:<EndpointPanel start={false}/>,lineRouting:<RoutingPanel/>,groupTheme:<GroupPanel/>,groupTitleStyle:<TitlePanel/>,numbering:<NumberingPanel item={item}/>,moreOptions:<MorePanel copy={copy} groupActions={groups.menu}
+    const panels:Record<string,ReactNode>={strokeFillColor:<Colors fill/>,strokeColor:<Colors/>,strokeStyle:<StrokePanel/>,textAlign:<AlignPanel/>,lineStartStyle:<EndpointPanel start/>,lineEndStyle:<EndpointPanel start={false}/>,lineRouting:<RoutingPanel/>,groupTheme:<GroupPanel/>,groupTitleStyle:<TitlePanel/>,numbering:<NumberingPanel item={item}/>,moreOptions:<MorePanel copy={copy} nodeImage={nodeImageActions} groupActions={groups.menu}
       ungroup={groups.available&&selection?.items.length===1&&item?.kind==='Group'?groups.ungroup:undefined}/>};
     const panelPosition=id==='moreOptions'&&position.top<(overlay.current?.clientHeight??0)/2?'bottom-start':'top-start';
     return <PanelButton key={id} id={id} button={button} position={panelPosition}>{panels[id]}</PanelButton>;
@@ -249,6 +281,11 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
     <MantineProvider forceColorScheme={scheme} theme={mergeThemeOverrides(phosphorTheme,tooltipTheme(scheme==='dark'),fontFamily?{fontFamily,headings:{fontFamily}}:{})} cssVariablesSelector=".dm-editor-ui" getRootElement={()=>overlay.current??undefined}>
       <UiContext.Provider value={context}>
         <ObjectDropLayoutStatus editor={editor} container={container}/>
+        {typeof setNodeImage==='function'&&<input ref={imagePicker} type="file" accept="image/*" hidden onChange={event=>{
+          const upload=uploadImage.current,file=event.currentTarget.files?.[0];
+          uploadImage.current=null;
+          if(file)upload?.(file);
+        }}/>}
         {Object.entries(ui.regions).map(([id,region])=>{const children=region.items.map(regionItem).filter(Boolean);return region.visible&&children.length>0?<ToolbarTooltipPosition.Provider key={id} value={id.startsWith('top')?'bottom':'top'}><div className={'dm-toolbar dm-corner dm-'+id} role="toolbar" aria-label={id+' toolbar'} data-region={id}>{children}</div></ToolbarTooltipPosition.Provider>:null;})}
         {ui.drawingToolbar.visible&&ui.drawingToolbar.tools.some(id=>ui.buttons[id])&&<ToolbarTooltipPosition.Provider value={({left:'right',right:'left',top:'bottom',bottom:'top'} as const)[ui.drawingToolbar.position]}><fieldset className={'dm-toolbar dm-drawing dm-'+ui.drawingToolbar.position} disabled={editingBlocked} aria-label="Drawing tools" data-testid="drawing-toolbar">{ui.drawingToolbar.tools.map(builtin)}</fieldset></ToolbarTooltipPosition.Provider>}
         <CreationTooltip container={container}/>

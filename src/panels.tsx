@@ -15,8 +15,9 @@ export function Colors({fill=false,target}: {fill?:boolean;target?:UiSelectedObj
   const {selection,edit}=useUi(), properties=target?.properties??selection!.properties;
   return <>{(fill?[false,true]:[false]).map(isFill=>{
     const roles=isFill?fillRoles:fill?strokeRoles:colorRoles, selected=uniform(isFill?properties.fillColor:properties.strokeColor);
+    const colorLabel=isFill?'fill color':fill?'border color':'color';
     return <div key={String(isFill)}><PanelHeading>{isFill?'Fill Color':fill?'Border Color':'Color'}</PanelHeading>
-      <div className="dm-panel-row">{roles.map(role=><ToolButton key={role} aria-label={role==='Transparent'?(isFill?'No Fill':'No Border'):role.replace(/(Stroke|Fill)$/,'')+' color'}
+      <div className="dm-panel-row">{roles.map(role=><ToolButton key={role} aria-label={role==='Transparent'?(isFill?'No Fill':'No Border'):`${role.replace(/(Stroke|Fill)$/,'')} ${colorLabel}`}
         selected={selected?.role===role&&selected.argb===null} data-testid={'panel-'+(isFill?'fill':'stroke')+'-color-'+role.toLowerCase()}
         onClick={()=>void edit(isFill?'Change fill color':'Change stroke color',item=>{const path=item.capabilities.text?['fontStyle','color']:['data','paintStyle',isFill?'fillColor':'color'];return [setModel(item,path,themeValue(item,'colors',role))];},target)}>
         {role==='Transparent'?<Icon name="transparent" style={{color:'var(--dm-color-secondary-stroke)'}}/>:<PaletteIcon fill={isFill?colorCss(role):'none'} style={{color:colorCss(role)}} />}
@@ -93,8 +94,14 @@ export function TextButtons({target}: {target:UiSelectedObject}) {
   </div>;
 }
 
-export function MorePanel({copy,groupActions,ungroup}: {copy:()=>Promise<unknown>;groupActions?:ReactNode;ungroup?:()=>Promise<void>}) {
+export function MorePanel({copy,nodeImage,groupActions,ungroup}: {copy:()=>Promise<unknown>;nodeImage?: {hasImage:boolean;choose():void;remove():void};groupActions?:ReactNode;ungroup?:()=>Promise<void>}) {
   const {editor,selection,run,setPanel}=useUi();
-  return <div className="dm-panel-stack">{groupActions}{['Copy','Delete'].map(label=><ToolButton key={label} aria-label={label} data-testid={'panel-more-options-'+label.toLowerCase()} className="dm-menu-item"
-    onClick={()=>void (label==='Delete'&&ungroup?ungroup():run(async()=>{if(label==='Copy')await copy();else await editor.deleteSelection(selection!.token);setPanel(null);}))}><Icon name={label.toLowerCase()}/><span>{label}</span></ToolButton>)}</div>;
+  const imageLabel=nodeImage?.hasImage?'Replace image':'Add image';
+  return <div className="dm-panel-stack">
+    {groupActions}
+    {nodeImage&&<ToolButton aria-label={imageLabel} className="dm-menu-item" onClick={nodeImage.choose}><Icon name="image"/><span>{imageLabel}</span></ToolButton>}
+    {nodeImage?.hasImage&&<ToolButton aria-label="Remove image" className="dm-menu-item" onClick={nodeImage.remove}><Icon name="delete"/><span>Remove image</span></ToolButton>}
+    {['Copy','Delete'].map(label=><ToolButton key={label} aria-label={label} data-testid={'panel-more-options-'+label.toLowerCase()} className="dm-menu-item"
+      onClick={()=>void (label==='Delete'&&ungroup?ungroup():run(async()=>{if(label==='Copy')await copy();else await editor.deleteSelection(selection!.token);setPanel(null);}))}><Icon name={label.toLowerCase()}/><span>{label}</span></ToolButton>)}
+  </div>;
 }
