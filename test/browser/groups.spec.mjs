@@ -161,9 +161,11 @@ test('a removed destination clears the placement and reports what changed', asyn
   await button(page, 'More options').click();
   await button(page, 'Move out of group').click();
   await button(page, 'Choose location').click();
+  const placement = page.getByRole('region', { name: 'Place selection' });
+  await check(placement).toBeFocused();
   await page.evaluate(() => { instances[0].stalePlacement = true; });
   await page.keyboard.press('ArrowRight');
-  await check(page.getByRole('region', { name: 'Place selection' })).toHaveCount(0);
+  await check(placement).toHaveCount(0);
   await check(page.getByRole('status')).toContainText('The destination group was removed.');
   await check(button(page, 'More options')).toBeFocused();
 });
