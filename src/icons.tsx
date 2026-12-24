@@ -3,27 +3,27 @@ import {
   AlignBottomSimple, AlignCenterVerticalSimple, AlignTopSimple,
   ArrowBendRightUp, ArrowBendUpLeft, ArrowBendUpRight, ArrowDownRight,
   ArrowElbowRightUp, ArrowRight, ArrowUpRight,
-  Browser, Circle, Cloud, Copy, Cursor, Diamond, DotsThreeVertical, GearSix, Hash, Image, SelectionAll, SelectionPlus,
+  Circle, Cloud, Copy, Cursor, Diamond, DotsThreeVertical, GearSix, Hash, Image, SelectionAll, SelectionPlus,
   MagnifyingGlass, MagnifyingGlassMinus, MagnifyingGlassPlus, Minus,
-  Palette, Path, Pill, Prohibit, Question, Rectangle, Scribble, Star,
-  TextAlignCenter, TextAlignLeft, TextAlignRight, TextB, Textbox, TextItalic, TextT, Trash, X,
+  Palette, Path, Prohibit, Question, Rectangle, Scribble, Star,
+  TextAlignCenter, TextAlignLeft, TextAlignRight, TextB, TextItalic, TextT, Trash, X,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react';
 
 /** Semantic tool names keep icon choices independent of editor commands. */
 const icons: Record<string, PhosphorIcon> = {
   undo: ArrowBendUpLeft, redo: ArrowBendUpRight, arrow: ArrowDownRight,
-  rectangle: Rectangle, ellipse: Circle, diamond: Diamond, text: TextT,
-  capsule: Pill, star: Star, cloud: Cloud,
+  rectangle: Rectangle, ellipse: Circle, diamond: Diamond, star: Star, cloud: Cloud,
+  text: TextT, editText: TextT,
   select: Cursor, sketchyMode: Scribble, zoomIn: MagnifyingGlassPlus, zoomOut: MagnifyingGlassMinus,
-  settings: GearSix, drawingProperties: Palette, help: Question, editText: Textbox, search: MagnifyingGlass,
+  settings: GearSix, drawingProperties: Palette, help: Question, search: MagnifyingGlass,
   bold: TextB, italic: TextItalic, textAlign: TextAlignCenter,
   textSizeSmall: TextT, textSizeMedium: TextT, textSizeLarge: TextT,
   textAlignLeft: TextAlignLeft, textAlignCenter: TextAlignCenter, textAlignRight: TextAlignRight,
   textAlignTop: AlignTopSimple, textAlignMiddle: AlignCenterVerticalSimple, textAlignBottom: AlignBottomSimple,
   lineRouting: Path,
   routingStraight: ArrowUpRight, routingOrthogonal: ArrowElbowRightUp, routingCurved: ArrowBendRightUp,
-  group: SelectionPlus, selectObjects: SelectionAll, groupTheme: Browser, groupTitleStyle: Textbox, numbering: Hash, moreOptions: DotsThreeVertical,
+  group: SelectionPlus, selectObjects: SelectionAll, numbering: Hash, moreOptions: DotsThreeVertical,
   copy: Copy, image: Image, delete: Trash, close: X, transparent: Prohibit,
 };
 
@@ -63,6 +63,9 @@ function MaterialSymbol({ name, size, mirrored = false, style }: { name: keyof t
 
 /** Ordinary controls use Phosphor; explicit sourced exceptions inherit the same theme color. */
 export function Icon({ name, style }: { name: string; style?: CSSProperties }) {
+  if (name === 'capsule') return <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" style={style}>
+    <rect x="2" y="6" width="20" height="12" rx="6" />
+  </svg>;
   if (name === 'strokeColor' || name === 'strokeFillColor') return <PaletteIcon style={style} />;
   if (name === 'lineStartStyle' || name === 'lineEndStyle') return <EndpointIcon value={1} start={name === 'lineStartStyle'} style={style} />;
   if (name === 'strokeStyle') return <MaterialSymbol name="lineStyle" size={19} style={style} />;

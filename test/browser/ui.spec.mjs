@@ -17,10 +17,16 @@ test('stroke and text role actions write one primitive leaf from native role map
  await expect(page.getByTestId('context-toolbar-text-size-medium')).toHaveAttribute('aria-pressed','true');
  await page.getByTestId('context-toolbar-text-size-large').click();
  expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'IndependentText',path:['fontStyle','size'],value:-3}]);
- await page.evaluate(()=>instances[0].select('Group'));
- await page.getByTestId('context-toolbar-group-title-style').click();
- await page.getByRole('dialog',{name:'Title style',exact:true}).getByRole('button',{name:'Small text',exact:true}).click();
- expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'title',path:['fontStyle','size'],value:-1}]);
+});
+
+test('editing a node uses the drawing toolbar text icon and targets the selected node',async({page})=>{
+ await page.evaluate(()=>{instances.push(mount());instances[0].select('Shape');});
+ const text=page.getByTestId('drawing-toolbar').getByRole('button',{name:'Text',exact:true});
+ const edit=page.getByTestId('context-toolbar-edit-text');
+ const icon=button=>button.locator('svg').evaluate(svg=>svg.innerHTML);
+ expect(await icon(edit)).toEqual(await icon(text));
+ await edit.click();
+ expect(await page.evaluate(()=>instances[0].calls.at(-1))).toEqual({method:'beginTextEditing',args:['Shape']});
 });
 
 test('literal colors preserve unsigned ARGB and alpha in toolbar swatches',async({page})=>{
@@ -47,6 +53,22 @@ test('all four corners and drawing tools are configurable without hiding inline 
  await page.evaluate(()=>instances.push(mount(false)));expect(await page.locator('.dm-editor-ui').count()).toBe(1);
 });
 
+test('the zoom percentage stays centered in the reset button',async({page})=>{
+ await page.evaluate(()=>instances.push(mount()));
+ const reset=page.getByRole('button',{name:'Reset zoom',exact:true});
+ for(const percent of [100,50]){
+  await page.evaluate(value=>instances[0].setState({zoom:value/100}),percent);
+  await expect(reset).toHaveText(percent+'%');
+  const offset=await reset.evaluate(button=>{
+   const range=document.createRange();
+   range.selectNodeContents(button.querySelector('.dm-zoom'));
+   const text=range.getBoundingClientRect(),box=button.getBoundingClientRect();
+   return (text.left+text.right-box.left-box.right)/2;
+  });
+  expect(Math.abs(offset)).toBeLessThan(1);
+ }
+});
+
 test('context panels send one versioned generated-model batch and preserve the two-layer color icon',async({page})=>{
  await page.evaluate(()=>{instances.push(mount());instances[0].select();});
  await page.getByTestId('context-toolbar-fill-color').click();
@@ -64,14 +86,20 @@ test('context panels send one versioned generated-model batch and preserve the t
 
 for(const [kind,trigger,first,second] of [
  ['Shape','fill-color','panel-stroke-color-accentstroke','panel-fill-color-secondaryfill'],
+ ['Group','fill-color','panel-stroke-color-accentstroke','panel-fill-color-secondaryfill'],
  ['Shape','stroke-style','panel-stroke-width-2','panel-stroke-style-1'],
  ['IndependentText','stroke-color','panel-stroke-color-background','panel-stroke-color-warningstroke'],
  ['BoundText','text-align','panel-text-align-horizontal-left','panel-text-align-vertical-bottom'],
  ['Line','line-start-style','panel-line-start-style-2','panel-line-start-style-4'],
  ['Line','line-end-style','panel-line-end-style-2','panel-line-end-style-4'],
  ['Line','line-connector-type','panel-line-connector-style-1','panel-line-connector-style-2'],
-]) test(trigger+' stays open and disables edits during its property transaction',async({page})=>{
- await page.evaluate(kind=>{instances.push(mount());instances[0].select(kind,{capabilities:kind==='BoundText'?{text:true,verticalTextAlignment:true}:kind==='Line'?{line:true,stroke:true,connectorRouting:true}:{stroke:true,fill:true,text:kind==='IndependentText'}});},kind);
+]) test(kind+' '+trigger+' stays open and disables edits during its property transaction',async({page})=>{
+ await page.evaluate(kind=>{
+  const instance=mount();instances.push(instance);
+  const capabilities=kind==='BoundText'?{text:true,verticalTextAlignment:true}
+    :kind==='Line'?{line:true,stroke:true,connectorRouting:true}:null;
+  instance.select(kind,capabilities?{capabilities}:{});
+ },kind);
  await holdSelectionEdits(page);
  const button=page.getByTestId('context-toolbar-'+trigger);await button.click();
  await page.getByTestId(first).click({timeout:2000});
@@ -83,23 +111,6 @@ for(const [kind,trigger,first,second] of [
  await page.evaluate(()=>instances[0].finishEdit());
  await expect(button).toBeEnabled();
  await button.click();await expect(page.getByTestId(first)).toHaveCount(0);
-});
-
-test('nested title color controls survive their property transaction and can switch panels',async({page})=>{
- await page.evaluate(()=>{instances.push(mount());instances[0].select('Group');});
- await holdSelectionEdits(page);
- await page.getByTestId('context-toolbar-group-title-style').click();
- const title=page.getByRole('dialog',{name:'Title style',exact:true});
- await title.getByRole('button',{name:'Color',exact:true}).click();
- await page.getByTestId('panel-stroke-color-accentstroke').click();
- const color=page.getByTestId('panel-stroke-color-warningstroke');
- await expect(color).toBeVisible({timeout:2000});await expect(color).toBeDisabled();
- await page.evaluate(()=>instances[0].finishEdit());await expect(color).toBeEnabled();await color.click();
- await page.evaluate(()=>instances[0].finishEdit());
- await title.getByRole('button',{name:'Text alignment',exact:true}).click();
- await expect(page.getByTestId('panel-text-align-horizontal-left')).toBeVisible();
- await expect(color).toHaveCount(0);
- await page.keyboard.press('Escape');await expect(title).toHaveCount(0);
 });
 
 async function holdSelectionEdits(page) {
@@ -325,16 +336,65 @@ test('selection refreshes and an old idle notification cannot show tools over a 
  await expect(toolbar).toHaveCount(0);
  await page.evaluate(()=>instances[0].setState({busy:false}));await expect(toolbar).toBeVisible();
 });
-test('group controls stay inline and the title toolbar keeps its nested color panel',async({page})=>{
- await page.evaluate(()=>{instances.push(mount());instances[0].select('Group');});
- await expect(page.getByLabel('Group theme color',{exact:true})).toBeVisible();
- await page.getByLabel('Group theme color',{exact:true}).selectOption('AccentStroke');expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'Group',op:'call',path:['setThemeColorRole'],arguments:['AccentStroke']}]);
- await page.getByRole('button',{name:'Title style',exact:true}).click();
- const title=page.getByRole('dialog',{name:'Title style',exact:true});await expect(title.getByLabel('Restore title theme style',{exact:true})).toBeVisible();
- await title.getByRole('button',{name:'Color',exact:true}).click();await page.getByTestId('panel-stroke-color-warningstroke').click();
- expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'title',path:['fontStyle','color'],value:'-12'}]);
- await expect(title).toBeVisible();
+test('groups and ordinary nodes use the same palette and write identical color tokens',async({page})=>{
+ await page.evaluate(()=>{
+  const instance=mount({tooltip:false});instances.push(instance);
+  instance.root.style.cssText='width:260px;height:240px';
+ });
+ const palettes=[];
+ for(const kind of ['Shape','Group']){
+  await page.evaluate(kind=>instances[0].select(kind),kind);
+  const toolbar=page.getByTestId('context-toolbar');
+  await expect(toolbar.getByRole('button').first()).toHaveAccessibleName('Border and Fill Color');
+  await expect(toolbar.getByRole('combobox')).toHaveCount(0);
+  await toolbar.getByTestId('context-toolbar-fill-color').click();
+  const panel=page.getByRole('dialog',{name:'Border and Fill Color'});
+  await expect(panel).toBeInViewport({ratio:1,timeout:2000});
+  await expect(panel.getByRole('combobox')).toHaveCount(0);
+  palettes.push(await panel.ariaSnapshot());
+  await panel.getByRole('button',{name:'Accent border color'}).click();
+  await panel.getByRole('button',{name:'Success fill color'}).click();
+  expect(await page.evaluate(()=>instances[0].calls.slice(-2).flatMap(call=>call.args[0].changes))).toEqual([
+   {itemId:kind,path:['data','paintStyle','color'],value:'-8'},
+   {itemId:kind,path:['data','paintStyle','fillColor'],value:'-11'},
+  ]);
+  await page.keyboard.press('Escape');
+ }
+ expect(palettes[1]).toEqual(palettes[0]);
 });
+
+for(const width of [640,260]) test('a wider context toolbar opens at its final position near the right edge of a '+width+'px editor',async({page})=>{
+ await page.evaluate(async width=>{
+  const instance=mount();instances.push(instance);
+  instance.root.style.width=width+'px';
+  (await instance.editor.getSelection()).anchor={left:width-40,top:60,right:width-1,bottom:100};
+  instance.select('IndependentText');
+ },width);
+ const toolbar=page.getByTestId('context-toolbar');
+ await expect(toolbar).toBeVisible();
+ const expected=await toolbar.boundingBox(),editor=await page.locator('.dm-editor-ui').boundingBox();
+ expect(expected.x).toBeGreaterThan(editor.x);
+ expect(expected.x+expected.width).toBeLessThan(editor.x+editor.width);
+
+ // A narrower selection leaves less space to its right. Reopening must give the
+ // text toolbar the same layout on its first frame as on a fresh editor.
+ await page.evaluate(()=>instances[0].select('Shape'));
+ await expect(toolbar).toHaveAttribute('data-item-id','Shape');
+ await page.evaluate(()=>instances[0].setState({busy:true}));
+ await expect(toolbar).toHaveCount(0);
+ const first=await page.evaluate(async()=>{
+  const [instance]=instances;
+  instance.select('IndependentText');instance.setState({busy:false});
+  let bar;
+  do {
+   await new Promise(requestAnimationFrame);
+   bar=instance.root.querySelector('[data-testid="context-toolbar"]');
+  } while(!bar?.checkVisibility({visibilityProperty:true}));
+  return bar.getBoundingClientRect().toJSON();
+ });
+ expect(first).toMatchObject(expected);
+});
+
 test('a toolbar mounted after a busy document boundary is positioned at the retained selection',async({page})=>{
  await page.evaluate(()=>instances.push(mount()));
  await expect(page.getByRole('button',{name:'Rectangle',exact:true})).toBeVisible();

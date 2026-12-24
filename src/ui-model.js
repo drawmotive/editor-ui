@@ -1,11 +1,15 @@
 export const CONTEXT_TOOL_IDS = Object.freeze(['strokeFillColor','strokeColor','strokeStyle','cornerRadius','editText',
   'textSizeSmall','textSizeMedium','textSizeLarge','bold','italic','textAlign','lineStartStyle','lineEndStyle',
-  'swapLineEndpoints','lineRouting','groupTheme','groupTitleStyle','numbering','group','moreOptions']);
+  'swapLineEndpoints','lineRouting','numbering','group','moreOptions']);
 export const CONTEXT_PANEL_IDS = Object.freeze(['strokeFillColor','strokeColor','strokeStyle','textAlign',
-  'lineStartStyle','lineEndStyle','lineRouting','groupTitleStyle','numbering','moreOptions']);
+  'lineStartStyle','lineEndStyle','lineRouting','numbering','moreOptions']);
+/** The canvas selects a bound label together with its owner. Group titles
+ * stay editable by name, but appearance commands always target the frame. */
 export function selectionSubjects(items) {
-  const focused = items.length === 2 && items.find(item => item.kind === 'BoundText' && items.some(owner => owner.id === item.bindingItemId));
-  return focused ? [focused] : items;
+  if (items.length !== 2) return items;
+  const label = items.find(item => item.kind === 'BoundText');
+  const owner = label && items.find(item => item.id === label.bindingItemId);
+  return owner ? [owner.kind === 'Group' ? owner : label] : items;
 }
 
 /** A native numbering snapshot identifies eligible objects and supplies the current range. */
@@ -27,10 +31,6 @@ export function contextTools(items, options, groupCount = 0) {
     tools.push('strokeColor','textSizeSmall','textSizeMedium','textSizeLarge','bold','italic','textAlign');
   } else {
     if (all('line')) tools.push('lineStartStyle','swapLineEndpoints','lineEndStyle','lineRouting');
-    if (all('group')) {
-      tools.push('groupTheme');
-      if (items.length === 1 && all('groupTitle')) tools.push('groupTitleStyle');
-    }
     if (all('stroke')) tools.push(all('fill') ? 'strokeFillColor' : 'strokeColor');
     if (all('stroke')) tools.push('strokeStyle');
     if (all('cornerRadius')) tools.push('cornerRadius');

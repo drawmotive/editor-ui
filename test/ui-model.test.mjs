@@ -14,7 +14,7 @@ test('context tools preserve shape, line, text and group capabilities', () => {
   const text = contextTools([item({ fill: false, cornerRadius: false, text: true }, 'IndependentText')], config());
   assert.deepEqual(text, ['strokeColor','textSizeSmall','textSizeMedium','textSizeLarge','bold','italic','textAlign','editText','moreOptions']);
   const group = contextTools([item({ group: true, groupTitle: true }, 'Group')], config());
-  assert.deepEqual(group.slice(0, 2), ['groupTheme','groupTitleStyle']);
+  assert.deepEqual(group, ['strokeFillColor','strokeStyle','cornerRadius','editText','moreOptions']);
 });
 
 test('mixed selections expose only common capabilities and explicit filters are respected', () => {
@@ -37,4 +37,12 @@ test('owner plus its selected bound label keeps the text focus toolbar', () => {
   const owner=item({});
   const label={...item({text:true,stroke:false,fill:false,cornerRadius:false},'BoundText'),bindingItemId:owner.id};
   assert.deepEqual(contextTools([owner,label], config()), contextTools([label], config()));
+});
+
+test('a focused group title keeps the group controls in either selection order',()=>{
+  const group=item({group:true,groupTitle:true},'Group');
+  const title={...item({text:true,stroke:false,fill:false,cornerRadius:false},'BoundText'),bindingItemId:group.id};
+  for (const items of [[group,title],[title,group]]) {
+    assert.deepEqual(contextTools(items,config()),contextTools([group],config()));
+  }
 });
