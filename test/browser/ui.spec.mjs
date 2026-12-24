@@ -47,6 +47,22 @@ test('all four corners and drawing tools are configurable without hiding inline 
  await page.evaluate(()=>instances.push(mount(false)));expect(await page.locator('.dm-editor-ui').count()).toBe(1);
 });
 
+test('the zoom percentage stays centered in the reset button',async({page})=>{
+ await page.evaluate(()=>instances.push(mount()));
+ const reset=page.getByRole('button',{name:'Reset zoom',exact:true});
+ for(const percent of [100,50]){
+  await page.evaluate(value=>instances[0].setState({zoom:value/100}),percent);
+  await expect(reset).toHaveText(percent+'%');
+  const offset=await reset.evaluate(button=>{
+   const range=document.createRange();
+   range.selectNodeContents(button.querySelector('.dm-zoom'));
+   const text=range.getBoundingClientRect(),box=button.getBoundingClientRect();
+   return (text.left+text.right-box.left-box.right)/2;
+  });
+  expect(Math.abs(offset)).toBeLessThan(1);
+ }
+});
+
 test('context panels send one versioned generated-model batch and preserve the two-layer color icon',async({page})=>{
  await page.evaluate(()=>{instances.push(mount());instances[0].select();});
  await page.getByTestId('context-toolbar-fill-color').click();
@@ -335,6 +351,38 @@ test('group controls stay inline and the title toolbar keeps its nested color pa
  expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'title',path:['fontStyle','color'],value:'-12'}]);
  await expect(title).toBeVisible();
 });
+for(const width of [640,260]) test('a wider context toolbar opens at its final position near the right edge of a '+width+'px editor',async({page})=>{
+ await page.evaluate(async width=>{
+  const instance=mount();instances.push(instance);
+  instance.root.style.width=width+'px';
+  (await instance.editor.getSelection()).anchor={left:width-40,top:60,right:width-1,bottom:100};
+  instance.select('IndependentText');
+ },width);
+ const toolbar=page.getByTestId('context-toolbar');
+ await expect(toolbar).toBeVisible();
+ const expected=await toolbar.boundingBox(),editor=await page.locator('.dm-editor-ui').boundingBox();
+ expect(expected.x).toBeGreaterThan(editor.x);
+ expect(expected.x+expected.width).toBeLessThan(editor.x+editor.width);
+
+ // A narrower selection leaves less space to its right. Reopening must give the
+ // text toolbar the same layout on its first frame as on a fresh editor.
+ await page.evaluate(()=>instances[0].select('Shape'));
+ await expect(toolbar).toHaveAttribute('data-item-id','Shape');
+ await page.evaluate(()=>instances[0].setState({busy:true}));
+ await expect(toolbar).toHaveCount(0);
+ const first=await page.evaluate(async()=>{
+  const [instance]=instances;
+  instance.select('IndependentText');instance.setState({busy:false});
+  let bar;
+  do {
+   await new Promise(requestAnimationFrame);
+   bar=instance.root.querySelector('[data-testid="context-toolbar"]');
+  } while(!bar?.checkVisibility({visibilityProperty:true}));
+  return bar.getBoundingClientRect().toJSON();
+ });
+ expect(first).toMatchObject(expected);
+});
+
 test('a toolbar mounted after a busy document boundary is positioned at the retained selection',async({page})=>{
  await page.evaluate(()=>instances.push(mount()));
  await expect(page.getByRole('button',{name:'Rectangle',exact:true})).toBeVisible();
