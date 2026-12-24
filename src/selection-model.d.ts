@@ -8,9 +8,8 @@ export interface UiPropertyValues {
   readonly textSize: UiValue<string | number>; readonly resolvedTextSize: UiValue<number>; readonly bold: UiValue<boolean>; readonly italic: UiValue<boolean>;
   readonly horizontalAlignment: UiValue<string>; readonly verticalAlignment: UiValue<string>;
   readonly lineStartStyle: UiValue<number>; readonly lineEndStyle: UiValue<number>; readonly lineRouting: UiValue<string>;
-  readonly groupColorRole: UiValue<string | null>; readonly groupHeaderVisible: UiValue<boolean>;
 }
-export interface UiSelectedObject extends Omit<EditorSelectedObject, 'boundText'> { readonly properties: UiPropertyValues; readonly boundText?: UiSelectedObject | null; }
+export interface UiSelectedObject extends EditorSelectedObject { readonly properties: UiPropertyValues; }
 export interface UiSelection extends Omit<EditorSelectionSnapshot, 'items'> { readonly items: readonly UiSelectedObject[]; readonly properties: UiPropertyValues; }
 export type SelectionEdit = (description: string, changes: (item: UiSelectedObject) => readonly EditorSceneChange[], target?: UiSelectedObject) => Promise<boolean>;
 export declare function projectSelection(selection: EditorSelectionSnapshot): UiSelection;

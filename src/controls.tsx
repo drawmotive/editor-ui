@@ -1,4 +1,4 @@
-import { cloneElement, createContext, forwardRef, useContext, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, createContext, forwardRef, useContext, useLayoutEffect, useMemo, useRef, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { Kbd, Popover, Tooltip, UnstyledButton } from '@mantine/core';
 import type { EditorInstance, EditorState } from '@drawmotive/editor';
 import type { SelectionEdit, UiSelection, UiValue } from './selection-model.js';
@@ -44,9 +44,9 @@ export const ToolButton = forwardRef<HTMLButtonElement, ToolButtonProps>(functio
   </Tooltip>;
 });
 
-export function PanelButton({id,button,children,label,nested=false,position="top-start"}: {id:string;button:ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>;children:ReactNode;label?:string;nested?:boolean;position?:"top-start"|"bottom-start"}) {
+export function PanelButton({id,button,children,label,position="top-start"}: {id:string;button:ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>;children:ReactNode;label?:string;position?:"top-start"|"bottom-start"}) {
   const {panel,setPanel,state} = useUi();
-  const [local,setLocal]=useState(false),opened=nested?local:panel===id,change=(open:boolean)=>nested?setLocal(open):setPanel(open?id:null);
+  const opened=panel===id,change=(open:boolean)=>setPanel(open?id:null);
   // Focus ownership changes at panel transitions. Resampling unrelated renders
   // would retrigger Mantine's return-focus effect even after this panel closed.
   const returnFocus=useMemo(()=>typeof document==='undefined'||!document.activeElement?.matches('.drawmotive-canvas-host canvas'),[opened]);

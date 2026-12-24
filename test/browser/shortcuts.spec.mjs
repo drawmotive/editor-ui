@@ -195,6 +195,24 @@ test('an acquired Space hold suppresses browser scrolling while native pan is bu
   await expect.poll(async () => (await calls(page)).filter(call => call.method === 'endPan').length).toBe(1);
 });
 
+test('group title focus allows renaming and ignores text formatting shortcuts', async ({ page }) => {
+  await page.evaluate(async () => {
+    const instance = instances[0];
+    instance.select('Group');
+    const selection = await instance.editor.getSelection();
+    const [group] = selection.items;
+    selection.items.push({ ...group.boundText, bindingItemId: group.id });
+    instance.listeners.selection.forEach(listener => listener(selection));
+  });
+  await expect(page.getByTestId('context-toolbar-fill-color')).toBeVisible({ timeout: 2000 });
+  await expect(page.getByTestId('context-toolbar-bold')).toHaveCount(0);
+  const canvas = page.locator('canvas');
+  await canvas.press('Control+b');
+  await canvas.press('Meta+i');
+  await canvas.press('Enter');
+  expect(await calls(page)).toEqual([{ method: 'beginTextEditing', args: ['Group'] }]);
+});
+
 test('hiding chrome retains keyboard input and text commands submit one generated batch', async ({ page }) => {
   await page.evaluate(() => { instances[0].view.dispose(); instances[0].root.remove(); instances[0] = mount(false); instances[0].root.querySelector('canvas').tabIndex = 0; });
   await page.locator('canvas').press('r');

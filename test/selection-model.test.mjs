@@ -26,8 +26,8 @@ test('literal transparent and unsigned ARGB remain distinct from the transparent
  assert.equal(projectSelection(selection([shape('literal','0'),shape('role','-21')])).properties.fillColor.state,'Mixed');
 });
 
-test('bound-text focus uses primitive resolved typography and retains explicit theme-default null values',()=>{
- const owner={...shape('owner'),kind:'Group',textId:'title',capabilities:{...caps,group:true,groupTitle:true},resolved:{cornerRadius:0,themeValues,groupColorRole:null,groupHeaderVisible:false}};
+test('ordinary bound labels retain resolved typography while group title focus edits only the frame',()=>{
+ const owner={...shape('owner'),textId:'title'};
  const title={...shape('title'),kind:'BoundText',bindingItemId:'owner',capabilities:{...caps,stroke:false,fill:false,text:true,verticalTextAlignment:true},model:{fontStyle:{size:-19,color:'-51',fontFamily:'',weight:-1,slant:'Upright',textAlign:'Left',verticalTextAlign:'Top'}},resolved:{themeValues,fontStyle:{size:24.125,fontFamily:'Inter',weight:700,slant:'Italic',textAlign:'Center',verticalTextAlign:'Bottom'}}};
  owner.boundText=title;
  const focus=projectSelection(selection([owner,title]));
@@ -35,9 +35,12 @@ test('bound-text focus uses primitive resolved typography and retains explicit t
  assert.equal(focus.properties.textSize.value,'GroupTitle');
  assert.deepEqual(focus.properties.strokeColor.value,{role:'GroupTitle',argb:null});
  assert.equal(focus.properties.resolvedTextSize.value,24.125);assert.equal(focus.properties.horizontalAlignment.value,'Center');
- const group=projectSelection(selection([owner]));
- assert.deepEqual(group.properties.groupColorRole,{state:'Uniform',value:null});
- assert.equal(group.properties.groupHeaderVisible.value,false);assert.equal(group.items[0].boundText.properties.italic.value,true);
+ const group={...owner,kind:'Group',capabilities:{...caps,group:true,groupTitle:true}};
+ const frame=projectSelection(selection([group,title]));
+ assert.equal(frame.properties.bold.state,'Unavailable');
+ assert.deepEqual(frame.properties.fillColor,projectSelection(selection([shape('node')])).properties.fillColor);
+ assert.deepEqual(selectionEdit(frame,'Change fill',item=>[setModel(item,['data','paintStyle','fillColor'],'-37')]).changes,
+   [{itemId:'owner',path:['data','paintStyle','fillColor'],value:'-37'}]);
 });
 
 test('explicit numeric values do not appear selected as a semantic role',()=>{
@@ -63,5 +66,5 @@ test('one toolbar batch uses its observed revision and token for effective selec
  const view=projectSelection(selection([owner,text]));
  const edit=selectionEdit(view,'Format label',item=>[setModel(item,['fontStyle','weight'],700)]);
  assert.deepEqual(edit,{revision:'document:1',description:'Format label',token:{session:'selection',version:4},changes:[{itemId:'label',path:['fontStyle','weight'],value:700}]});
- assert.deepEqual(selectionEdit(view,'Reset title',item=>[callModel(item,'resetTitleStyle','All')],owner).changes,[{itemId:'owner',op:'call',path:['resetTitleStyle'],arguments:['All']}]);
+ assert.deepEqual(selectionEdit(view,'Round corners',item=>[callModel(item,'toggleCornerRadius')],owner).changes,[{itemId:'owner',op:'call',path:['toggleCornerRadius'],arguments:[]}]);
 });

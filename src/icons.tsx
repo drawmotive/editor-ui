@@ -3,7 +3,7 @@ import {
   AlignBottomSimple, AlignCenterVerticalSimple, AlignTopSimple,
   ArrowBendRightUp, ArrowBendUpLeft, ArrowBendUpRight, ArrowDownRight,
   ArrowElbowRightUp, ArrowRight, ArrowUpRight,
-  Browser, Circle, Cloud, Copy, Cursor, Diamond, DotsThreeVertical, GearSix, Hash, Image, SelectionAll, SelectionPlus,
+  Circle, Cloud, Copy, Cursor, Diamond, DotsThreeVertical, GearSix, Hash, Image, SelectionAll, SelectionPlus,
   MagnifyingGlass, MagnifyingGlassMinus, MagnifyingGlassPlus, Minus,
   Palette, Path, Prohibit, Question, Rectangle, Scribble, Star,
   TextAlignCenter, TextAlignLeft, TextAlignRight, TextB, TextItalic, TextT, Trash, X,
@@ -23,7 +23,7 @@ const icons: Record<string, PhosphorIcon> = {
   textAlignTop: AlignTopSimple, textAlignMiddle: AlignCenterVerticalSimple, textAlignBottom: AlignBottomSimple,
   lineRouting: Path,
   routingStraight: ArrowUpRight, routingOrthogonal: ArrowElbowRightUp, routingCurved: ArrowBendRightUp,
-  group: SelectionPlus, selectObjects: SelectionAll, groupTheme: Browser, numbering: Hash, moreOptions: DotsThreeVertical,
+  group: SelectionPlus, selectObjects: SelectionAll, numbering: Hash, moreOptions: DotsThreeVertical,
   copy: Copy, image: Image, delete: Trash, close: X, transparent: Prohibit,
 };
 

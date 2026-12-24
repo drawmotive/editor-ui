@@ -3,9 +3,13 @@ export const CONTEXT_TOOL_IDS = Object.freeze(['strokeFillColor','strokeColor','
   'swapLineEndpoints','lineRouting','numbering','group','moreOptions']);
 export const CONTEXT_PANEL_IDS = Object.freeze(['strokeFillColor','strokeColor','strokeStyle','textAlign',
   'lineStartStyle','lineEndStyle','lineRouting','numbering','moreOptions']);
+/** The canvas selects a bound label together with its owner. Group titles
+ * stay editable by name, but appearance commands always target the frame. */
 export function selectionSubjects(items) {
-  const focused = items.length === 2 && items.find(item => item.kind === 'BoundText' && items.some(owner => owner.id === item.bindingItemId));
-  return focused ? [focused] : items;
+  if (items.length !== 2) return items;
+  const label = items.find(item => item.kind === 'BoundText');
+  const owner = label && items.find(item => item.id === label.bindingItemId);
+  return owner ? [owner.kind === 'Group' ? owner : label] : items;
 }
 
 /** A native numbering snapshot identifies eligible objects and supplies the current range. */

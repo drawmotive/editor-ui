@@ -3,7 +3,7 @@ import { selectionSubjects } from './ui-model.js';
 const unavailable = Object.freeze({ state: 'Unavailable' });
 const uniform = value => ({ state: 'Uniform', value });
 const properties = ['strokeColor','fillColor','strokeWidth','strokeStyle','cornerRadius','textSize','resolvedTextSize','bold','italic',
-  'horizontalAlignment','verticalAlignment','lineStartStyle','lineEndStyle','lineRouting','groupColorRole','groupHeaderVisible'];
+  'horizontalAlignment','verticalAlignment','lineStartStyle','lineEndStyle','lineRouting'];
 const roleFor = (item, domain, value) => Object.entries(item.resolved?.themeValues?.[domain] ?? {})
   .find(([, scalar]) => scalar === value)?.[0] ?? null;
 const color = (item, value) => {
@@ -37,11 +37,10 @@ function projectItem(item) {
   }
   if (caps.line) Object.assign(values, { lineStartStyle: uniform(model.startStyle ?? 0), lineEndStyle: uniform(model.endStyle ?? 1),
     lineRouting: uniform(caps.connectorRouting ? (model.routing ?? 'Straight') : 'Straight') });
-  if (caps.group) Object.assign(values, { groupColorRole: uniform(resolved.groupColorRole ?? null), groupHeaderVisible: uniform(resolved.groupHeaderVisible ?? true) });
-  return { ...item, properties: values, ...(item.boundText ? { boundText: projectItem(item.boundText) } : {}) };
+  return { ...item, properties: values };
 }
 
-/** A focused bound label is the effective subject; mixed unsupported values stay unavailable. */
+/** Display the same subjects that receive property edits. */
 export function projectSelection(selection) {
   const items = selection.items.map(projectItem), subjects = selectionSubjects(items);
   const aggregate = Object.fromEntries(properties.map(name => {
