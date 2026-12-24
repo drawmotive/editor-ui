@@ -1,8 +1,8 @@
 export const CONTEXT_TOOL_IDS = Object.freeze(['strokeFillColor','strokeColor','strokeStyle','cornerRadius','editText',
   'textSizeSmall','textSizeMedium','textSizeLarge','bold','italic','textAlign','lineStartStyle','lineEndStyle',
-  'swapLineEndpoints','lineRouting','groupTheme','groupTitleStyle','numbering','group','moreOptions']);
+  'swapLineEndpoints','lineRouting','numbering','group','moreOptions']);
 export const CONTEXT_PANEL_IDS = Object.freeze(['strokeFillColor','strokeColor','strokeStyle','textAlign',
-  'lineStartStyle','lineEndStyle','lineRouting','groupTitleStyle','numbering','moreOptions']);
+  'lineStartStyle','lineEndStyle','lineRouting','numbering','moreOptions']);
 export function selectionSubjects(items) {
   const focused = items.length === 2 && items.find(item => item.kind === 'BoundText' && items.some(owner => owner.id === item.bindingItemId));
   return focused ? [focused] : items;
@@ -27,10 +27,6 @@ export function contextTools(items, options, groupCount = 0) {
     tools.push('strokeColor','textSizeSmall','textSizeMedium','textSizeLarge','bold','italic','textAlign');
   } else {
     if (all('line')) tools.push('lineStartStyle','swapLineEndpoints','lineEndStyle','lineRouting');
-    if (all('group')) {
-      tools.push('groupTheme');
-      if (items.length === 1 && all('groupTitle')) tools.push('groupTitleStyle');
-    }
     if (all('stroke')) tools.push(all('fill') ? 'strokeFillColor' : 'strokeColor');
     if (all('stroke')) tools.push('strokeStyle');
     if (all('cornerRadius')) tools.push('cornerRadius');

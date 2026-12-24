@@ -18,9 +18,19 @@ test('stroke and text role actions write one primitive leaf from native role map
  await page.getByTestId('context-toolbar-text-size-large').click();
  expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'IndependentText',path:['fontStyle','size'],value:-3}]);
  await page.evaluate(()=>instances[0].select('Group'));
- await page.getByTestId('context-toolbar-group-title-style').click();
- await page.getByRole('dialog',{name:'Title style',exact:true}).getByRole('button',{name:'Small text',exact:true}).click();
+ await page.getByTestId('context-toolbar-fill-color').click();
+ await page.getByRole('group',{name:'Title style',exact:true}).getByRole('button',{name:'Small text',exact:true}).click();
  expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'title',path:['fontStyle','size'],value:-1}]);
+});
+
+test('editing a node uses the drawing toolbar text icon and targets the selected node',async({page})=>{
+ await page.evaluate(()=>{instances.push(mount());instances[0].select('Shape');});
+ const text=page.getByTestId('drawing-toolbar').getByRole('button',{name:'Text',exact:true});
+ const edit=page.getByTestId('context-toolbar-edit-text');
+ const icon=button=>button.locator('svg').evaluate(svg=>svg.innerHTML);
+ expect(await icon(edit)).toEqual(await icon(text));
+ await edit.click();
+ expect(await page.evaluate(()=>instances[0].calls.at(-1))).toEqual({method:'beginTextEditing',args:['Shape']});
 });
 
 test('literal colors preserve unsigned ARGB and alpha in toolbar swatches',async({page})=>{
@@ -104,15 +114,15 @@ for(const [kind,trigger,first,second] of [
 test('nested title color controls survive their property transaction and can switch panels',async({page})=>{
  await page.evaluate(()=>{instances.push(mount());instances[0].select('Group');});
  await holdSelectionEdits(page);
- await page.getByTestId('context-toolbar-group-title-style').click();
- const title=page.getByRole('dialog',{name:'Title style',exact:true});
- await title.getByRole('button',{name:'Color',exact:true}).click();
- await page.getByTestId('panel-stroke-color-accentstroke').click();
- const color=page.getByTestId('panel-stroke-color-warningstroke');
+ await page.getByTestId('context-toolbar-fill-color').click();
+ const title=page.getByRole('group',{name:'Title style',exact:true});
+ await title.getByRole('button',{name:'Title color',exact:true}).click();
+ await title.getByTestId('panel-title-color-accentstroke').click();
+ const color=title.getByTestId('panel-title-color-warningstroke');
  await expect(color).toBeVisible({timeout:2000});await expect(color).toBeDisabled();
  await page.evaluate(()=>instances[0].finishEdit());await expect(color).toBeEnabled();await color.click();
  await page.evaluate(()=>instances[0].finishEdit());
- await title.getByRole('button',{name:'Text alignment',exact:true}).click();
+ await title.getByRole('button',{name:'Title alignment',exact:true}).click();
  await expect(page.getByTestId('panel-text-align-horizontal-left')).toBeVisible();
  await expect(color).toHaveCount(0);
  await page.keyboard.press('Escape');await expect(title).toHaveCount(0);
@@ -341,13 +351,46 @@ test('selection refreshes and an old idle notification cannot show tools over a 
  await expect(toolbar).toHaveCount(0);
  await page.evaluate(()=>instances[0].setState({busy:false}));await expect(toolbar).toBeVisible();
 });
-test('group controls stay inline and the title toolbar keeps its nested color panel',async({page})=>{
+test('group properties stay reachable in a short narrow editor',async({page})=>{
+ await page.evaluate(()=>{
+  const instance=mount();instances.push(instance);
+  instance.root.style.cssText='width:260px;height:320px';
+  instance.select('Group');
+ });
+ await page.getByTestId('context-toolbar-fill-color').click();
+ const border=page.getByRole('button',{name:'Accent border color'});
+ await expect(border).toBeInViewport({ratio:1,timeout:2000});
+ await border.click();
+ await page.getByTestId('group-title-theme-reset').scrollIntoViewIfNeeded();
+ await expect(page.getByTestId('group-title-theme-reset')).toBeInViewport({ratio:1});
+ await page.getByRole('button',{name:'Title color',exact:true}).click();
+ await page.getByRole('dialog',{name:'Title color'}).getByRole('button',{name:'Warning color'}).click();
+ expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes[0].itemId)).toBe('title');
+});
+
+test('hosts can limit the group palette to border and fill',async({page})=>{
+ await page.evaluate(()=>{instances.push(mount({contextToolbar:{tools:['strokeFillColor']}}));instances[0].select('Group');});
+ await page.getByTestId('context-toolbar-fill-color').click();
+ await expect(page.getByRole('button',{name:'Accent border color'})).toBeVisible();
+ await expect(page.getByLabel('Group theme color')).toHaveCount(0);
+ await expect(page.getByRole('group',{name:'Title style'})).toHaveCount(0);
+});
+
+test('group properties open from the first color button and keep frame and title edits separate',async({page})=>{
  await page.evaluate(()=>{instances.push(mount());instances[0].select('Group');});
+ const toolbar=page.getByTestId('context-toolbar');
+ await expect(toolbar.getByRole('button').first()).toHaveAccessibleName('Border and Fill Color',{timeout:2000});
+ await expect(toolbar.getByRole('combobox')).toHaveCount(0);
+ await expect(toolbar.getByRole('button',{name:'Title style'})).toHaveCount(0);
+ await page.getByTestId('context-toolbar-fill-color').click();
+ await page.getByRole('button',{name:'Accent border color'}).click();
+ expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'Group',path:['data','paintStyle','color'],value:'-8'}]);
+ await page.getByRole('button',{name:'Success fill color'}).click();
+ expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'Group',path:['data','paintStyle','fillColor'],value:'-11'}]);
  await expect(page.getByLabel('Group theme color',{exact:true})).toBeVisible();
  await page.getByLabel('Group theme color',{exact:true}).selectOption('AccentStroke');expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'Group',op:'call',path:['setThemeColorRole'],arguments:['AccentStroke']}]);
- await page.getByRole('button',{name:'Title style',exact:true}).click();
- const title=page.getByRole('dialog',{name:'Title style',exact:true});await expect(title.getByLabel('Restore title theme style',{exact:true})).toBeVisible();
- await title.getByRole('button',{name:'Color',exact:true}).click();await page.getByTestId('panel-stroke-color-warningstroke').click();
+ const title=page.getByRole('group',{name:'Title style',exact:true});await expect(title.getByLabel('Restore title theme style',{exact:true})).toBeVisible();
+ await title.getByRole('button',{name:'Title color',exact:true}).click();await title.getByTestId('panel-title-color-warningstroke').click();
  expect(await page.evaluate(()=>instances[0].calls.at(-1).args[0].changes)).toEqual([{itemId:'title',path:['fontStyle','color'],value:'-12'}]);
  await expect(title).toBeVisible();
 });

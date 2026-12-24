@@ -18,7 +18,7 @@ export function Colors({fill=false,target}: {fill?:boolean;target?:UiSelectedObj
     const colorLabel=isFill?'fill color':fill?'border color':'color';
     return <div key={String(isFill)}><PanelHeading>{isFill?'Fill Color':fill?'Border Color':'Color'}</PanelHeading>
       <div className="dm-panel-row">{roles.map(role=><ToolButton key={role} aria-label={role==='Transparent'?(isFill?'No Fill':'No Border'):`${role.replace(/(Stroke|Fill)$/,'')} ${colorLabel}`}
-        selected={selected?.role===role&&selected.argb===null} data-testid={'panel-'+(isFill?'fill':'stroke')+'-color-'+role.toLowerCase()}
+        selected={selected?.role===role&&selected.argb===null} data-testid={'panel-'+(isFill?'fill':target?'title':'stroke')+'-color-'+role.toLowerCase()}
         onClick={()=>void edit(isFill?'Change fill color':'Change stroke color',item=>{const path=item.capabilities.text?['fontStyle','color']:['data','paintStyle',isFill?'fillColor':'color'];return [setModel(item,path,themeValue(item,'colors',role))];},target)}>
         {role==='Transparent'?<Icon name="transparent" style={{color:'var(--dm-color-secondary-stroke)'}}/>:<PaletteIcon fill={isFill?colorCss(role):'none'} style={{color:colorCss(role)}} />}
       </ToolButton>)}</div></div>;
@@ -61,14 +61,30 @@ export function RoutingPanel() {
   </ToolButton>)}</div>;
 }
 
-export function GroupPanel({inline=false}: {inline?:boolean}) {
+/** Keep the frame palette available to mixed selections. Group commands need
+ * every target to support them, and title edits require one bound label. */
+export function BorderAndFillPanel() {
+  const {selection,ui}=useUi();
+  const items=selectionSubjects(selection!.items);
+  if(!items.every(item=>item.capabilities.group))return <Colors fill/>;
+  const {tools,panels}=ui.contextToolbar;
+  const title=items.length===1&&items[0].capabilities.groupTitle?items[0].boundText:null;
+  return <div className="dm-group-appearance">
+    <Colors fill/>
+    {(!tools||tools.includes('groupTheme'))&&<GroupPanel/>}
+    {title&&(!tools||tools.includes('groupTitleStyle'))&&(!panels||panels.includes('groupTitleStyle'))&&<TitlePanel title={title}/>}
+  </div>;
+}
+
+function GroupPanel() {
   const {selection,edit}=useUi(),p=selection!.properties;
-  return <div className={inline?'dm-group-controls':'dm-panel-stack'}><NativeSelect aria-label="Group theme color" label={inline?undefined:'Group theme color'} size="xs" value={uniform(p.groupColorRole)??'auto'}
+  return <><PanelHeading>Group</PanelHeading><div className="dm-panel-row dm-group-controls">
+    <NativeSelect aria-label="Group theme color" size="xs" value={uniform(p.groupColorRole)??'auto'}
     data={[{value:'auto',label:p.groupColorRole.state==='Mixed'?'Mixed':'Theme default'},...groupRoles.map(role=>({value:role,label:role.replace('Stroke','')}))]}
     onChange={event=>{const role=event.currentTarget.value;void edit('Change group theme color',item=>[callModel(item,'setThemeColorRole',role==='auto'?null:role)]);}} />
     <ToolButton icon="groupTheme" aria-label="Toggle title background" data-testid="group-title-background" selected={uniform(p.groupHeaderVisible)===true} onClick={()=>void edit('Toggle title background',item=>[callModel(item,'setHeaderVisible',uniform(p.groupHeaderVisible)!==true)])}/>
-    <ResetSelect label="Restore group theme defaults" prompt="Theme defaults" testId="group-theme-reset" choices={['All','Border','Body','Line','Corners','Opacity','Header']} onChange={groupReset=>edit('Restore group style',item=>[callModel(item,'resetStyle',groupReset)])}/>
-  </div>;
+    <ResetSelect label="Restore group theme defaults" prompt="Reset group" testId="group-theme-reset" choices={['All','Border','Body','Line','Corners','Opacity','Header']} onChange={groupReset=>edit('Restore group style',item=>[callModel(item,'resetStyle',groupReset)])}/>
+  </div></>;
 }
 
 export function ResetSelect({label,prompt,testId,choices,onChange}: {label:string;prompt?:string;testId:string;choices:string[];onChange:(value:string)=>Promise<unknown>}) {
@@ -76,22 +92,22 @@ export function ResetSelect({label,prompt,testId,choices,onChange}: {label:strin
     onChange={event=>{if(event.currentTarget.value!=='prompt')void onChange(event.currentTarget.value);}} />;
 }
 
-export function TitlePanel() {
-  const {selection,edit}=useUi(),title=selection!.items[0]?.boundText;
-  if(!title)return null;
-  return <div className="dm-title-controls"><PanelButton id="title-color" label="Title color" nested button={<ToolButton icon="strokeColor"/>}><Colors target={title}/></PanelButton>
+function TitlePanel({title}: {title:UiSelectedObject}) {
+  const {edit}=useUi();
+  return <div role="group" aria-label="Title style"><PanelHeading>Title style</PanelHeading><div className="dm-panel-row dm-title-controls">
+    <PanelButton id="title-color" label="Title color" nested button={<ToolButton icon="strokeColor" aria-label="Title color"/>}><Colors target={title}/></PanelButton>
     <Separator/><TextButtons target={title}/>
-    <PanelButton id="title-align" label="Title alignment" nested button={<ToolButton icon="textAlign"/>}><AlignPanel target={title}/></PanelButton>
-    <ResetSelect label="Restore title theme style" prompt="Title theme defaults" testId="group-title-theme-reset" choices={['All','Color','Size','Weight','Slant','Alignment']} onChange={titleReset=>edit('Restore title style',item=>[callModel(item,'resetTitleStyle',titleReset)])}/>
-  </div>;
+    <PanelButton id="title-align" label="Title alignment" nested button={<ToolButton icon="textAlign" aria-label="Title alignment"/>}><AlignPanel target={title}/></PanelButton>
+    <ResetSelect label="Restore title theme style" prompt="Reset title" testId="group-title-theme-reset" choices={['All','Color','Size','Weight','Slant','Alignment']} onChange={titleReset=>edit('Restore title style',item=>[callModel(item,'resetTitleStyle',titleReset)])}/>
+  </div></div>;
 }
-export function TextButtons({target}: {target:UiSelectedObject}) {
+function TextButtons({target}: {target:UiSelectedObject}) {
   const {edit}=useUi(),p=target.properties;
-  return <div className="dm-panel-row"><span className="dm-button-group">{['Small','Medium','Large'].map(fontSize=><ToolButton key={fontSize} icon={'textSize'+fontSize} selected={uniform(p.textSize)===fontSize}
+  return <><span className="dm-button-group">{['Small','Medium','Large'].map(fontSize=><ToolButton key={fontSize} icon={'textSize'+fontSize} selected={uniform(p.textSize)===fontSize}
     onClick={()=>void edit('Set text size',item=>[setModel(item,['fontStyle','size'],themeValue(item,'fontSizes',fontSize))],target)} />)}</span>
     <ToolButton icon="bold" selected={uniform(p.bold)===true} onClick={()=>void edit('Toggle bold',item=>[setModel(item,['fontStyle','weight'],uniform(p.bold)===true?400:700)],target)}/>
     <ToolButton icon="italic" selected={uniform(p.italic)===true} onClick={()=>void edit('Toggle italic',item=>[setModel(item,['fontStyle','slant'],uniform(p.italic)===true?'Upright':'Italic')],target)}/>
-  </div>;
+  </>;
 }
 
 export function MorePanel({copy,nodeImage,groupActions,ungroup}: {copy:()=>Promise<unknown>;nodeImage?: {hasImage:boolean;choose():void;remove():void};groupActions?:ReactNode;ungroup?:()=>Promise<void>}) {

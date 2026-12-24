@@ -13,6 +13,20 @@ test('the default drawing toolbar exposes the constraint shapes', async ({ page 
   }
 });
 
+test('the capsule tool shows one horizontal outline with semicircular ends', async ({ page }) => {
+  await page.goto('/test/browser/ui-harness.html');
+  await page.evaluate(() => instances.push(mount()));
+  const icon = page.getByTestId('drawing-toolbar').getByRole('button', { name: 'Capsule' }).locator('svg');
+  const shape = await icon.evaluate(svg => {
+    const rect = svg.querySelector('rect');
+    return rect && { width: rect.width.baseVal.value, height: rect.height.baseVal.value,
+      radius: rect.rx.baseVal.value, fill: getComputedStyle(rect).fill, parts: svg.children.length };
+  });
+  expect(shape).toMatchObject({ fill: 'none', parts: 1 });
+  expect(shape.width).toBeGreaterThan(shape.height);
+  expect(shape.radius * 2).toBe(shape.height);
+});
+
 test('constraint shapes in corner regions respect editing permissions and selected state', async ({ page }) => {
   await page.goto('/test/browser/ui-harness.html');
   await page.evaluate(() => instances.push(mount({

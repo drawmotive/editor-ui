@@ -14,7 +14,7 @@ test('context tools preserve shape, line, text and group capabilities', () => {
   const text = contextTools([item({ fill: false, cornerRadius: false, text: true }, 'IndependentText')], config());
   assert.deepEqual(text, ['strokeColor','textSizeSmall','textSizeMedium','textSizeLarge','bold','italic','textAlign','editText','moreOptions']);
   const group = contextTools([item({ group: true, groupTitle: true }, 'Group')], config());
-  assert.deepEqual(group.slice(0, 2), ['groupTheme','groupTitleStyle']);
+  assert.deepEqual(group, ['strokeFillColor','strokeStyle','cornerRadius','editText','moreOptions']);
 });
 
 test('mixed selections expose only common capabilities and explicit filters are respected', () => {

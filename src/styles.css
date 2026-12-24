@@ -55,7 +55,9 @@
 .dm-panel-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:2px}.dm-panel-stack{display:flex;flex-direction:column;gap:8px;min-width:165px;max-width:300px;padding:3px;}
 .dm-panel-stack.dm-numbering-panel{width:230px;max-width:calc(100cqw - 26px);min-width:0}
 .dm-number-prefix{max-width:calc(100% - 6px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--mantine-font-size-xs);}
-.dm-group-controls,.dm-title-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap;max-width:100%;}.dm-group-controls .mantine-NativeSelect-root{width:140px}.dm-group-controls .mantine-NativeSelect-root:last-child{width:180px}
+.dm-group-appearance{width:280px;max-width:100%;max-height:calc(100cqh - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dm-group-appearance .dm-panel-row{column-gap:4px}
+.dm-group-controls .mantine-NativeSelect-root,.dm-title-controls .mantine-NativeSelect-root{flex:1 1 110px;min-width:0}
 .dm-endpoint-grid{display:grid;grid-template-columns:repeat(3,34px);gap:5px}.dm-editor-ui .dm-menu-item{justify-content:flex-start;width:100%;padding-inline:7px;}
 .dm-editor-ui .dm-button-group{display:inline-flex;border:1px solid var(--dm-border);border-radius:4px;overflow:hidden;}
 .dm-button-group .dm-tool{border-radius:0}

@@ -11,7 +11,7 @@ import { CreationTooltip } from './creation-tooltip.js';
 import { tooltipTheme } from './tooltip-theme.js';
 import { phosphorTheme } from './mantine-icons.js';
 import { EndpointIcon, Icon, PaletteIcon } from './icons.js';
-import { AlignPanel, Colors, EndpointPanel, GroupPanel, MorePanel, RoutingPanel, StrokePanel, TitlePanel } from './panels.js';
+import { AlignPanel, BorderAndFillPanel, Colors, EndpointPanel, MorePanel, RoutingPanel, StrokePanel } from './panels.js';
 import { useEditorHotkeys } from './use-editor-hotkeys.js';
 import { SettingsPanel } from './settings.js';
 import { NumberingPanel } from './numbering.js';
@@ -248,9 +248,8 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
   function contextButton(id:string){
     if(id==='group')return <ToolButton icon={id} shortcut={SHORTCUTS[id]} data-testid="context-toolbar-group" aria-description={groups.primary+' eligible objects'}
       onClick={()=>void groups.create()}><Icon name={id}/><span>Group ({groups.primary})</span></ToolButton>;
-    if(id==='groupTheme')return <GroupPanel key={id} inline/>;
     const p=selection!.properties;
-    const testId='context-toolbar-'+({strokeFillColor:'fill-color',strokeColor:'stroke-color',strokeStyle:'stroke-style',lineStartStyle:'line-start-style',lineEndStyle:'line-end-style',lineRouting:'line-connector-type',moreOptions:'more-options',groupTitleStyle:'group-title-style'}[id]??id.replace(/([a-z])([A-Z])/g,'$1-$2').toLowerCase());
+    const testId='context-toolbar-'+({strokeFillColor:'fill-color',strokeColor:'stroke-color',strokeStyle:'stroke-style',lineStartStyle:'line-start-style',lineEndStyle:'line-end-style',lineRouting:'line-connector-type',moreOptions:'more-options'}[id]??id.replace(/([a-z])([A-Z])/g,'$1-$2').toLowerCase());
     const selected=id==='bold'?uniform(p.bold):id==='italic'?uniform(p.italic):id==='cornerRadius'?(uniform(p.cornerRadius)??0)>0:id.startsWith('textSize')?uniform(p.textSize)===id.slice(8):undefined;
     const renameGroup=id==='editText'&&groups.available&&item?.kind==='Group';
     const direct=()=>{
@@ -270,7 +269,7 @@ function EditorUiSession({editor,controller,container,slots={},colorScheme,class
     const button=<ToolButton icon={id} aria-label={renameGroup?LABELS.renameGroup:undefined} data-testid={testId} selected={selected} shortcut={SHORTCUTS[id]} disabled={id==='swapLineEndpoints'&&p.lineStartStyle.state==='Uniform'&&p.lineEndStyle.state==='Uniform'&&uniform(p.lineStartStyle)===uniform(p.lineEndStyle)}
       onClick={isPanel?undefined:()=>void direct()}>{content}</ToolButton>;
     if(!isPanel)return <span key={id}>{button}</span>;
-    const panels:Record<string,ReactNode>={strokeFillColor:<Colors fill/>,strokeColor:<Colors/>,strokeStyle:<StrokePanel/>,textAlign:<AlignPanel/>,lineStartStyle:<EndpointPanel start/>,lineEndStyle:<EndpointPanel start={false}/>,lineRouting:<RoutingPanel/>,groupTheme:<GroupPanel/>,groupTitleStyle:<TitlePanel/>,numbering:<NumberingPanel item={item}/>,moreOptions:<MorePanel copy={copy} nodeImage={nodeImageActions} groupActions={groups.menu}
+    const panels:Record<string,ReactNode>={strokeFillColor:<BorderAndFillPanel/>,strokeColor:<Colors/>,strokeStyle:<StrokePanel/>,textAlign:<AlignPanel/>,lineStartStyle:<EndpointPanel start/>,lineEndStyle:<EndpointPanel start={false}/>,lineRouting:<RoutingPanel/>,numbering:<NumberingPanel item={item}/>,moreOptions:<MorePanel copy={copy} nodeImage={nodeImageActions} groupActions={groups.menu}
       ungroup={groups.available&&selection?.items.length===1&&item?.kind==='Group'?groups.ungroup:undefined}/>};
     const panelPosition=id==='moreOptions'&&position.top<(overlay.current?.clientHeight??0)/2?'bottom-start':'top-start';
     return <PanelButton key={id} id={id} button={button} position={panelPosition}>{panels[id]}</PanelButton>;

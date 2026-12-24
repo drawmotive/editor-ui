@@ -24,7 +24,7 @@ export const LABELS: Record<string, string> = {
   zoomIn:'Zoom in',zoomOut:'Zoom out',resetZoom:'Reset zoom',settings:'Settings',drawingProperties:'Drawing properties',help:'Help',strokeFillColor:'Border and Fill Color',
   strokeColor:'Color',strokeStyle:'Line style',cornerRadius:'Round corners',editText:'Edit text',textSizeSmall:'Small text',textSizeMedium:'Medium text',textSizeLarge:'Large text',
   bold:'Bold',italic:'Italic',textAlign:'Text alignment',lineStartStyle:'Start style',lineEndStyle:'End style',swapLineEndpoints:'Swap endpoints',lineRouting:'Connector type',
-  groupTheme:'Group theme',groupTitleStyle:'Title style',numbering:'Numbering',moreOptions:'More options',
+  numbering:'Numbering',moreOptions:'More options',
   group:'Group',ungroup:'Ungroup',deleteGroup:'Ungroup selected frame',renameGroup:'Rename group',selectObjects:'Select objects…',
   copy:'Copy selection',paste:'Paste selection',delete:'Delete selection',cancel:'Cancel interaction',pan:'Pan canvas',quickInsert:'Quick insert',
 };
@@ -60,6 +60,7 @@ export function PanelButton({id,button,children,label,nested=false,position="top
     wasBusy.current=state.busy;
   },[opened,state.busy]);
   return <Popover opened={opened} onChange={change} position={position} offset={5} withinPortal={false} trapFocus returnFocus={returnFocus} transitionProps={{duration:0}}
+    middlewares={id==='strokeFillColor'?{shift:{crossAxis:true}}:undefined}
     classNames={{dropdown:id==='moreOptions'?'dm-panel dm-more-options':'dm-panel'}}>
     <Popover.Target>{cloneElement(button,{onClick:event=>{button.props.onClick?.(event);change(!opened);}})}</Popover.Target>
     <Popover.Dropdown ref={dropdown} tabIndex={-1} role="dialog" aria-label={label??LABELS[id]??id}>{children}</Popover.Dropdown>
